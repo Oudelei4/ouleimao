@@ -1,0 +1,244 @@
+执行 V7.3.3：上下文瘦身 + 全站交互基础修复。
+
+当前问题：
+1. replit.md 已经积累太多 V5/V6/V7 历史，导致 Agent 经常误判当前状态。
+2. 平台前后台很多页面按钮点了没有反馈，甚至出现页面找不到。
+3. 不能再让我逐个手动点击排查，必须由系统性巡检来发现问题。
+4. 后续 Replit 只需要记住当前平台核心规则，不要每次读大量旧历史。
+
+本轮目标：
+先整理项目上下文，让 Replit 后续只记住核心点。
+同时做一轮全站路由和交互基础巡检，修复“页面找不到 / 按钮无反馈 / 链接错误”的共性问题。
+
+本轮不做支付，不做托管，不做提现，不改首页第一屏，不改主视觉，不做 App，不做小程序。
+
+一、整理 replit.md
+
+把根目录 replit.md 瘦身。
+
+要求：
+
+1. 保留 replit.md 作为当前项目核心指令文件。
+2. replit.md 只保留以下内容：
+   - 项目定位：AI接单广场 / AI供需任务平台
+   - 平台核心流程：发布需求、接单、私信沟通、报价、订单意向、后续支付托管预留
+   - 视觉规范：白底浅灰、主蓝 #1677FF、交易橙 #FF7A00、绿色成功、红色危险、禁止黑金/暗色/赛博/紫色渐变/全黑按钮
+   - 前后台分离规则：普通用户看不到后台入口，管理员后台只给创始人/管理员
+   - 当前版本：V7.3.3 公开内测候选版
+   - 当前已完成模块简表
+   - 当前待修问题清单
+   - 每次开发前必须列 6 点
+   - 禁止删除 conversations/messages/交付记录/上传素材引用/user_sessions
+   - 禁止无关优化
+   - 禁止改首页第一屏和主视觉
+   - 禁止做支付，除非明确进入支付阶段
+3. 把 V5.x / V6.x / V7.0-V7.3.2 的详细历史全部移动到：
+   docs/CHANGELOG.md
+4. docs/CHANGELOG.md 可以保留完整历史，但 replit.md 不要再塞长篇版本流水。
+5. 不要删除历史，只是移动归档。
+6. 不改业务代码。
+7. 不改数据库。
+8. 不改环境变量。
+9. 不改前台视觉。
+10. 不改后台功能。
+
+二、新增当前状态文件
+
+新增：
+docs/CURRENT_STATE.md
+
+内容包括：
+
+1. 当前版本：V7.3.3
+2. 当前真实已完成：
+   - 注册登录
+   - 管理员后台
+   - 创始人总览
+   - 用户管理
+   - AI需求
+   - 1元专区
+   - 服务包
+   - AI圈子
+   - 私信
+   - 客服工单
+   - 开服共创投稿
+   - 媒体上传
+   - 数据治理
+   - 站内通知
+   - 全站公告
+3. 当前仍需修复：
+   - 前后台部分按钮点击无反馈
+   - 部分点击会页面找不到
+   - 后台首页卡片交互需要真实验收
+   - /my/content 编辑/隐藏/删除需要真实验收
+   - 私聊入口需要真实验收
+   - 公告创建/关闭需要真实验收
+4. 当前禁止：
+   - 不做真实支付
+   - 不删业务会话
+   - 不删私信
+   - 不删交付记录
+   - 不自动清空登录会话
+   - 不改首页第一屏
+   - 不改主视觉
+
+三、新增全站路由巡检脚本
+
+新增一个轻量脚本，不要引入大依赖。
+
+建议文件：
+scripts/audit-routes.mjs
+
+目标：
+自动检查前后台主要路由是否返回正常页面，不是 404，不是 NotFound，不是白屏。
+
+检查路由至少包括：
+
+前台：
+/
+/tasks
+/publish
+/one-yuan
+/resources
+/services
+/cards
+/creators
+/circle
+/my
+/my/content
+/my/interactions
+/my/security
+/my/support
+/messages
+/support
+/support/contact
+/creator-boost
+
+后台：
+/admin
+/admin/inbox
+/admin/users
+/admin/tasks
+/admin/providers
+/admin/resources
+/admin/services
+/admin/posts
+/admin/comments
+/admin/media
+/admin/support-tickets
+/admin/creator-boost
+/admin/feedbacks
+/admin/reports
+/admin/risk-logs
+/admin/profanity
+/admin/data-governance
+/admin/announcements
+/admin/finance
+/admin/system
+/admin/audit-logs
+/admin/analytics
+/admin/guide
+
+要求：
+1. 未登录后台可以返回无权限/登录页，但不能返回页面走丢。
+2. 前台路由不能 404。
+3. 如果页面存在但需要登录，应该跳登录或显示登录提示。
+4. 输出结果表：
+   route | status | result | issue
+5. 如果发现 /admin/admin/*，自动标红。
+6. 不需要点所有按钮，只检查页面是否存在。
+
+四、新增按钮基础巡检脚本
+
+新增：
+scripts/audit-buttons.mjs
+
+目标：
+不是完整 E2E，而是扫描代码里明显的问题。
+
+检查：
+1. button 没有 onClick、type、disabled、Link 包裹的情况。
+2. Button 文字像“提交 / 删除 / 隐藏 / 发布 / 联系 / 保存 / 编辑”，但没有 onClick 或 href。
+3. Link href 是相对 admin/users 而不是 /admin/users 或 ~/admin/users。
+4. 危险按钮没有确认弹窗的明显迹象。
+5. 按钮 disabled 但没有说明原因的明显情况。
+
+输出：
+文件路径
+按钮文案
+疑似问题
+建议修复
+
+不要自动大改所有文件。
+先生成报告：
+logs/button-audit-report.md
+
+五、修复明显共性问题
+
+在完成巡检后，只修明显共性问题：
+
+1. /admin/admin/* 双 admin 路径问题必须继续防护。
+2. 所有后台 Link 必须使用正确绝对路径。
+3. 所有明显无 onClick / 无 href 的按钮，如果是未开放功能，改 disabled + 说明原因。
+4. 所有明显跳 NotFound 的 href 改正确路径。
+5. 所有“联系TA”类按钮必须使用 ContactButton 或真实跳转。
+6. 所有“编辑”按钮必须跳真实编辑页。
+7. 所有“删除 / 隐藏 / 关闭”按钮必须有二次确认或至少有明确处理函数。
+8. 不做大范围 UI 重构。
+9. 不做新业务功能。
+10. 不碰支付。
+
+六、版本统一
+
+当前版本统一为：
+V7.3.3 公开内测候选版
+
+要求：
+1. 用户可见页面不要再显示 V7.1 / V7.2 / V7.3.1 / V7.3.2。
+2. 历史文档 docs/CHANGELOG.md 可以保留旧版本。
+3. /admin/system 显示当前版本 V7.3.3。
+4. MainLayout footer 显示 V7.3.3 公开内测候选版。
+5. AdminLayout 显示 管理控制台 V7.3.3。
+
+七、本轮禁止事项
+
+1. 不做支付。
+2. 不做托管。
+3. 不做提现。
+4. 不改首页第一屏。
+5. 不改主视觉。
+6. 不重做整体布局。
+7. 不删除真实用户数据。
+8. 不删除 conversations。
+9. 不删除 messages。
+10. 不删除交付记录。
+11. 不删除上传素材引用。
+12. 不自动清空 user_sessions。
+13. 不做 App。
+14. 不做小程序。
+15. 不迁移服务器。
+16. 不连接 GitHub。
+17. 不伪造成交数据。
+18. 不大范围重构业务代码。
+19. 不再只改版本号。
+
+八、完成后中文回复
+
+请按下面格式回复：
+
+1. replit.md 是否已瘦身。
+2. 旧版本历史是否已移动到 docs/CHANGELOG.md。
+3. docs/CURRENT_STATE.md 是否已生成。
+4. replit.md 当前只保留了哪些核心内容。
+5. scripts/audit-routes.mjs 是否完成。
+6. 路由巡检发现了哪些页面问题。
+7. scripts/audit-buttons.mjs 是否完成。
+8. 按钮巡检发现了哪些高风险问题。
+9. 本轮修复了哪些明显坏链接。
+10. 本轮修复了哪些明显无反馈按钮。
+11. 是否还有未修复的按钮问题，请列出。
+12. 版本是否统一为 V7.3.3。
+13. 是否没有改首页第一屏、主视觉、支付、托管。
+14. 是否没有删除 conversations/messages/交付记录/上传素材。
+15. typecheck/build 是否通过。
+16. 后续建议优先修复的前三个真实问题。

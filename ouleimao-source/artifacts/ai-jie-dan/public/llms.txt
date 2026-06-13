@@ -1,0 +1,67 @@
+# 欧雷猫 AI接单广场 (ouleimao.top)
+
+## 平台简介
+
+欧雷猫是一个连接「有 AI 需求的人」与「会 AI 的创作者」的中文撮合平台。买家可以发布 AI 相关需求（视频生成、图像设计、文案写作、代码开发等），AI 服务方可以投递方案、提供服务，平台保障双方沟通与交易安全。
+
+Primary audience: Chinese-speaking businesses and individuals seeking AI-powered creative and technical services, and AI practitioners offering those services.
+
+## 核心公开页面
+
+- https://ouleimao.top/ — 平台首页，介绍核心价值主张
+- https://ouleimao.top/tasks — 需求广场（最新 AI 需求列表，公开浏览）
+- https://ouleimao.top/services — 服务市场（AI 服务方发布的服务列表）
+- https://ouleimao.top/creators — 创作者广场（认证 AI 创作者名录）
+- https://ouleimao.top/works — 作品集（服务方作品展示）
+- https://ouleimao.top/cards — 名片广场（创作者名片）
+- https://ouleimao.top/resources — AI 资源库（工具、教程、素材）
+- https://ouleimao.top/circle — 创作者社区（经验分享、讨论）
+- https://ouleimao.top/imagination — AI 灵感广场（创意展示）
+
+## 加入与招募
+
+- https://ouleimao.top/join — 加入平台（注册入口）
+- https://ouleimao.top/creator-boost — 创作者招募计划
+- https://ouleimao.top/local-business — 本地商业 AI 服务对接
+
+## 使用场景
+
+- https://ouleimao.top/use-cases/design — AI 设计需求场景
+- https://ouleimao.top/use-cases/video — AI 视频生成场景
+- https://ouleimao.top/use-cases/writing — AI 文案写作场景
+- https://ouleimao.top/use-cases/code — AI 代码开发场景
+
+## 帮助与规则
+
+- https://ouleimao.top/guide — 新手使用指南
+- https://ouleimao.top/rules — 平台规则总览
+- https://ouleimao.top/rules/payment — 支付与资金规则
+- https://ouleimao.top/rules/dispute — 纠纷处理规则
+- https://ouleimao.top/support — 帮助中心
+- https://ouleimao.top/contact — 联系我们
+
+## 法律与隐私
+
+- https://ouleimao.top/terms — 用户协议
+- https://ouleimao.top/privacy — 隐私政策
+
+## 动态内容 URL 模式
+
+- /tasks/:id — 单条需求详情页（含描述、预算、报价）
+- /services/:id — 单个服务详情页（含定价、服务方介绍）
+- /creators/:id — 创作者个人主页
+- /works/:id — 单件作品详情
+- /cards/:id — 创作者名片详情
+- /resources/:id — 资源详情
+- /circle/:id — 社区帖子详情
+
+## 不适合爬取的路径
+
+- /admin/* — 管理后台（需要管理员权限）
+- /my/* — 用户个人中心（需要登录）
+- /messages/* — 私信（需要登录）
+- /orders/* — 订单详情（需要登录）
+
+## 联系方式
+
+网站：https://ouleimao.top

@@ -1,0 +1,371 @@
+执行“欧雷猫 V8.4-A：平台收付通基础架构与二级商户进件”。
+
+用户已明确选择长期正式资金方案：
+
+微信支付平台收付通 + 二级商户 + 冻结/分账/解冻。
+
+本轮正式开始实施，但必须采用独立新架构，不得直接破坏当前已跑通的普通直连微信 Native 支付。
+
+一、核心业务规则
+
+最终资金流程必须是：
+
+服务方完成微信二级商户进件
+→ 获得 sub_mchid
+→ 服务方才可以报价、接单、发布服务包和开始制作
+→ 买家通过平台收付通支付
+→ 订单资金进入对应二级商户账户并冻结
+→ 服务方交付
+→ 买家确认完成或系统自动确认
+→ 平台立即发起分账
+→ 平台取得佣金
+→ 剩余资金解冻给二级商户
+→ 微信按二级商户结算规则结算到服务方结算银行卡
+
+不得在买家刚付款时解冻。
+
+不得把“分账请求已提交”写成“银行卡已到账”。
+
+二、保留旧支付通道
+
+当前普通直连微信 Native 支付代码必须完整保留，作为开发测试和紧急回退能力，但默认关闭。
+
+增加独立模式开关，名称可根据项目规范调整：
+
+WECHAT_PAYMENT_ARCHITECTURE=direct|ecommerce
+WECHAT_ECOMMERCE_ENABLED=false
+
+要求：
+
+1. direct 与 ecommerce 的配置、订单号、回调和状态不得混用。
+2. 默认仍为 direct 或 disabled，不能因为新增代码自动切换真钱流。
+3. WECHAT_ECOMMERCE_ENABLED=false 时，所有平台收付通真实接口必须安全拒绝。
+4. 当前 WECHAT_PAY_ENABLED 的行为不得被破坏。
+5. 支付宝保持关闭，不得修改。
+
+三、二级商户数据模型
+
+新增独立的二级商户进件表，不得把它简单塞进现有普通收款账户字段。
+
+建议至少包含：
+
+* id
+* userId
+* subjectType
+* businessName
+* legalNameEncrypted
+* legalIdNoEncrypted
+* contactNameEncrypted
+* contactMobileEncrypted
+* settlementAccountEncrypted
+* applymentId
+* applymentState
+* applymentStateDescription
+* signState
+* signUrl
+* signUrlExpireAt
+* accountValidationState
+* accountValidationDeadline
+* subMchid
+* settlementAccountStatus
+* wechatReviewReason
+* submittedAt
+* approvedAt
+* rejectedAt
+* lastSyncedAt
+* createdAt
+* updatedAt
+
+要求：
+
+1. 身份证号、银行卡号、手机号等敏感字段必须加密存储。
+2. 不得在日志、接口响应或后台列表中展示完整敏感信息。
+3. 不得存储身份证照片明文公网URL。
+4. 原始申请资料和微信 media_id 应有明确生命周期。
+5. sub_mchid 必须唯一。
+6. applymentId 必须唯一。
+7. 建立状态索引。
+8. 数据库迁移必须可回滚。
+
+四、二级商户状态机
+
+至少支持：
+
+draft
+pending_submission
+checking
+auditing
+pending_sign
+signed
+pending_account_validation
+approved
+rejected
+frozen
+cancelled
+
+只有同时满足：
+
+* applymentState=approved
+* signState=signed
+* 已取得有效 subMchid
+* 结算账户状态正常
+
+才视为“可接单、可收款”。
+
+不得只根据用户填写了银行卡就认定已核验。
+
+五、服务方进件页面
+
+新增服务方“微信二级商户入驻”流程，桌面端和移动端同步实现。
+
+根据主体类型动态收集：
+
+1. 小微
+2. 个人卖家
+3. 个体工商户
+4. 企业
+5. 其他合法主体
+
+页面必须包含：
+
+* 主体类型选择
+* 身份/营业执照资料
+* 管理员信息
+* 经营信息
+* 结算银行卡信息
+* 提交申请
+* 审核状态
+* 微信签约入口
+* 账户验证提示
+* 驳回原因
+* 修改并重新提交
+* 已取得二级商户号提示
+
+对“个人卖家”必须明确提示适用条件，不能让所有无执照个人默认选择。
+
+本轮若平台收付通权限和接口参数尚未取得，可先完成安全的草稿、状态机和模拟适配层，但不得伪造微信审核通过。
+
+六、强制拦截规则
+
+以下服务方行为前，后端必须强制检查二级商户状态：
+
+* 提交方案
+* 提交报价
+* 接单
+* 发布服务包
+* 开始制作
+* 成为订单收款方
+
+如果未完成二级商户入驻：
+
+* 后端拒绝
+* 前端跳转到二级商户入驻页
+* 显示准确状态和下一步
+* 不得只靠前端按钮隐藏
+
+买家发布需求、浏览、私聊不要求绑定收款账户。
+
+在 WECHAT_ECOMMERCE_ENABLED=false 的过渡期间，不得立即用新规则锁死全部现有服务方。增加明确的灰度/强制开关，例如：
+
+REQUIRE_WECHAT_SUB_MERCHANT=false
+
+只有用户明确开启后，才全站强制执行二级商户准入。
+
+七、平台收付通客户端适配层
+
+建立独立模块，不要复用普通直连支付函数造成凭据混淆。
+
+至少预留：
+
+* createSecondaryMerchantApplyment
+* querySecondaryMerchantApplyment
+* querySignUrl
+* querySettlementAccount
+* createCombineNativePayment
+* queryCombinePayment
+* closeCombinePayment
+* refundEcommerceOrder
+* queryEcommerceRefund
+* createProfitSharing
+* queryProfitSharing
+* returnProfitSharing
+* finishProfitSharing
+* downloadSecondaryMerchantFundBill
+
+所有函数必须：
+
+1. 具备明确类型。
+2. 使用平台商户凭据。
+3. 支持 Request-ID 日志。
+4. 不记录敏感请求明文。
+5. 支持幂等业务单号。
+6. 仅在 WECHAT_ECOMMERCE_ENABLED=true 且配置完整时调用真实微信接口。
+7. 配置缺失时安全失败。
+
+八、平台专用环境变量
+
+根据项目命名规范新增独立平台参数，不得复用当前直连商户变量，除非确认微信分配的实际商户号和证书确实相同。
+
+建议：
+
+WECHAT_ECOMMERCE_SP_MCH_ID
+WECHAT_ECOMMERCE_SP_APP_ID
+WECHAT_ECOMMERCE_CERT_SERIAL_NO
+WECHAT_ECOMMERCE_PRIVATE_KEY
+WECHAT_ECOMMERCE_API_V3_KEY
+WECHAT_ECOMMERCE_PUBLIC_KEY
+WECHAT_ECOMMERCE_PUBLIC_KEY_ID
+WECHAT_ECOMMERCE_NOTIFY_URL
+WECHAT_ECOMMERCE_ENABLED
+
+本轮不得填写真实值，不得修改现有 Secrets。
+
+九、新支付订单结构
+
+现有支付订单必须增加支付架构标识：
+
+direct
+ecommerce
+
+平台收付通订单至少保存：
+
+* platformMode
+* combineOutTradeNo
+* combineTransactionId
+* subOutTradeNo
+* subMchid
+* wechatTransactionId
+* profitSharingRequired
+* frozenAmountCents
+* platformCommissionCents
+* sellerNetAmountCents
+* profitSharingOutOrderNo
+* profitSharingState
+* profitSharingCompletedAt
+* fundsUnfrozenAt
+
+金额必须全部使用整数分。
+
+平台佣金在下单时锁定快照，后续不能因全局费率变化而改变历史订单。
+
+十、平台支付流程
+
+欧雷猫属于集中型平台，优先采用合单 Native 支付；一个订单可包含一个二级商户子单。
+
+创建支付时：
+
+1. 买家订单必须关联已审核通过的 sub_mchid。
+2. 生成平台合单号和子订单号。
+3. 子单传入 profit_sharing=true。
+4. 金额来自数据库订单，不接受前端金额。
+5. 保存 code_url，但不得记录完整二维码内容到普通日志。
+6. 回调必须校验平台商户号、AppID、sub_mchid、金额、订单号和签名。
+7. 回调与主动查单共用同一个幂等付款入口。
+8. 旧 direct 回调不得误处理 ecommerce 订单。
+
+十一、确认完成与分账
+
+买家确认完成或系统自动确认后：
+
+1. 若订单有纠纷，禁止分账。
+2. 若已退款或退款处理中，禁止分账。
+3. 根据订单快照计算平台佣金。
+4. 平台作为分账接收方收取佣金。
+5. 发起分账时 finish=true，使剩余未分账资金解冻给二级商户。
+6. 分账接口受理成功只能标记 processing，不能标记 paid。
+7. 查询微信分账结果确认成功后，才标记：
+
+   * profitSharingState=success
+   * fundsUnfrozenAt
+8. 页面文案使用“资金已解冻/已完成微信分账”，不得写“银行卡即时到账”。
+9. 失败进入 failed，可使用同一幂等单号安全重试或查单。
+10. 分账通知和主动查单必须幂等。
+
+十二、退款和纠纷
+
+在资金仍冻结期间：
+
+* 支持从冻结不可用余额进行退款。
+* 退款结果必须以微信通知或查单为准。
+
+已经分账后：
+
+* 先评估并执行分账回退。
+* 回退成功后再发起退款。
+* 个人类型接收方不具备完整回退能力时，必须阻止自动退款并进入人工仲裁。
+* 不得在资金未追回时直接把订单标记为已退款。
+
+十三、账单和对账
+
+建立：
+
+* 平台支付账单
+* 二级商户资金账单
+* 分账结果对账
+* 退款对账
+* 本地订单金额与微信金额核对
+* 差异记录和管理员处理状态
+
+账单下载失败不影响订单状态，但必须告警。
+
+十四、本轮实施边界
+
+本轮先完成：
+
+1. 数据模型和迁移。
+2. 二级商户状态机。
+3. 服务方入驻前后端页面。
+4. 全部后端强制校验函数，但保持 REQUIRE_WECHAT_SUB_MERCHANT=false。
+5. 平台收付通独立适配层和接口类型。
+6. 支付订单新字段和模式隔离。
+7. 分账状态机。
+8. Mock/disabled 模式下的定向测试。
+9. 管理员查看二级商户进件状态和同步入口。
+10. 文档和后续真实接口配置清单。
+
+本轮不得：
+
+* 填写平台真实密钥
+* 打开 WECHAT_ECOMMERCE_ENABLED
+* 真实提交二级商户进件
+* 真实创建平台支付单
+* 发起真实分账
+* 改坏当前直连微信 Native 支付
+* 修改支付宝
+* 宣称平台收付通已经开通
+
+十五、验收
+
+必须测试：
+
+* 未入驻服务方在强制开关关闭时不受影响
+* 强制开关开启后，所有关键入口均由后端拦截
+* approved但未签约不能接单
+* signed但无sub_mchid不能接单
+* 只有完整可用状态才能成为收款方
+* direct订单不能进入ecommerce回调
+* ecommerce订单不能进入direct回调
+* 佣金金额快照正确
+* 纠纷订单不能分账
+* 重复确认不能重复分账
+* 重复分账通知不能重复改状态
+* processing不能显示已到账
+* 分账成功后显示资金已解冻
+* 所有敏感字段脱敏和加密
+* typecheck、build和architect review通过
+
+最终输出：
+
+A. 修改文件和迁移列表
+B. 新数据模型
+C. 二级商户完整状态机
+D. 所有服务方强制拦截入口
+E. direct/ecommerce支付隔离方式
+F. 平台收付通适配层函数
+G. 分账和解冻状态机
+H. 退款及分账回退流程
+I. 敏感资料保护方案
+J. 测试结果
+K. 当前仍需用户在微信后台完成的事项
+L. 获得平台权限后第二阶段需要填写的参数
+M. 是否全程保持真实平台支付和分账关闭

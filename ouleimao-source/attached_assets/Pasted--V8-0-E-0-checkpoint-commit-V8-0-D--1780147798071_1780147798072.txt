@@ -1,0 +1,239 @@
+任务：V8.0-E 后台运营待办工作台
+
+0. 先记录当前 checkpoint / commit
+
+当前基线：V8.0-D，订单下一步提示已完成。
+本轮只做后台首页/运营待办，不改交易状态机。
+
+一、开发前 6 点
+
+1. 新增：
+   - 后台运营待办工作台
+   - 待处理事项统计卡
+   - 快捷入口
+   - 异常/超时订单提醒
+   - 最近操作日志摘要
+
+2. 修复：
+   - 管理员需要到处点页面才能知道待处理事项
+   - 后台首页缺少真实运营视角
+   - 收款账户、纠纷、结算、保证金、超时订单没有统一待办入口
+
+3. 不动：
+   - 支付签名
+   - notify
+   - payment_attempts
+   - payment_orders 主状态机
+   - settlement 状态机
+   - 微信支付
+   - 支付宝 OAuth
+   - 保证金状态机
+   - 首页
+   - 前台视觉
+
+4. 视觉：
+   - 只改后台首页/后台 dashboard
+   - 保持白底浅灰卡片风格
+   - 不做全站视觉改版
+
+5. 交易规则：
+   - 不改变任何交易规则
+   - 只读取数据和提供跳转
+
+6. 后台权限：
+   - 必须 requireAdmin
+   - 不改变角色权限体系
+
+二、本次目标
+
+管理员进入 /admin 后，第一屏必须看到：
+
+1. 待审核收款账户数量
+2. 待处理举报/纠纷数量
+3. 待结算记录数量
+4. 暂缓/异常结算数量
+5. 即将超时交付订单数量
+6. 即将自动确认订单数量
+7. 待处理保证金记录数量
+8. 今日新增需求数量
+9. 今日新增报价/方案数量
+10. 今日新增用户数量
+
+三、必须先定位现有文件
+
+修改前请先输出：
+
+1. /admin 首页实际文件
+2. 后台 Layout 文件
+3. 收款账户审核接口位置
+4. 举报/纠纷接口位置
+5. settlement 接口位置
+6. payment_orders 查询接口位置
+7. provider_deposits 接口或表位置
+8. audit_logs 查询接口位置
+9. 当前后台首页已有统计项
+
+四、后台工作台结构
+
+页面标题：
+
+欧雷猫运营工作台
+
+第一组：待处理事项
+
+卡片：
+
+- 收款账户待审核 → /admin/payout-accounts?status=pending
+- 纠纷/举报待处理 → /admin/reports?status=pending
+- 结算待处理 → /admin/settlements?status=ready
+- 异常结算 → /admin/settlements?status=held
+- 保证金待处理 → /admin/deposits?status=refund_requested
+- 媒体审核待处理 → /admin/media-reviews?status=pending
+
+第二组：订单风险提醒
+
+卡片：
+
+- 交付即将超时
+- 买家确认即将超时
+- 争议中订单
+- 待付款即将超时
+
+第三组：今日数据
+
+卡片：
+
+- 今日新增用户
+- 今日新增需求
+- 今日新增报价
+- 今日成交订单
+- 今日支付金额
+- 今日结算金额
+
+第四组：最近操作日志
+
+展示最近 10 条 audit_logs：
+
+- 时间
+- 操作人
+- 动作
+- 对象
+- 简要说明
+
+五、数据要求
+
+如果现有 API 已有数据，优先复用。
+
+如果没有统一接口，可以新增：
+
+GET /api/admin/ops-dashboard
+
+返回：
+
+{
+  "todo": {
+    "payoutAccountsPending": 0,
+    "reportsPending": 0,
+    "settlementsReady": 0,
+    "settlementsHeld": 0,
+    "depositsPending": 0,
+    "mediaReviewsPending": 0
+  },
+  "orderRisks": {
+    "deliveryDueSoon": 0,
+    "confirmDueSoon": 0,
+    "disputedOrders": 0,
+    "paymentDueSoon": 0
+  },
+  "today": {
+    "newUsers": 0,
+    "newTasks": 0,
+    "newApplications": 0,
+    "paidOrders": 0,
+    "paidAmountCents": 0,
+    "settlementAmountCents": 0
+  },
+  "recentAuditLogs": []
+}
+
+六、不要做假数据
+
+禁止写死 mock 数字。
+
+如果某项暂时没有数据源：
+
+1. 显示 0
+2. 或显示“暂无数据”
+3. 在报告中说明数据源缺失
+
+不要显示“建设中”。
+
+七、跳转要求
+
+每张卡片必须能跳到对应后台页面。
+
+例如：
+
+待审核收款账户 → /admin/payout-accounts?status=pending
+待处理举报 → /admin/reports?status=pending
+待处理结算 → /admin/settlements
+争议中订单 → /admin/payment-orders?escrowStatus=disputed
+
+八、验收标准
+
+1. /admin 第一屏显示运营工作台
+2. 所有统计来自真实 DB/API，不是假数据
+3. 所有卡片可点击跳转
+4. 没有“建设中”字样
+5. 没有用户前台高风险词
+6. typecheck 0 错
+7. API healthz 正常
+8. 管理员权限保护正常
+9. 手机端后台可基本查看，不要求完美但不能错乱
+
+九、截图验收
+
+提供：
+
+1. 桌面端 /admin 工作台截图
+2. 手机端 /admin 工作台截图
+3. 待处理事项卡片截图
+4. 订单风险提醒卡片截图
+5. 今日数据卡片截图
+6. 最近操作日志截图
+
+十、Service Worker 检查
+
+确认：
+
+1. /admin 在 network-only
+2. public/sw.js 不会缓存旧后台页面
+3. 如需升级 CACHE_NAME，必须说明
+
+十一、必须运行
+
+1. typecheck
+2. API healthz
+3. 后台接口 401/403 权限测试
+4. 管理员登录后 /api/admin/ops-dashboard 返回真实数据
+
+十二、最终报告格式
+
+请输出：
+
+1. 当前 checkpoint / commit
+2. 修改了哪些文件
+3. 是否新增 API
+4. 每个统计项的数据源
+5. 哪些统计暂时无数据源
+6. 桌面端截图
+7. 手机端截图
+8. 卡片跳转验证
+9. 权限验证结果
+10. Service Worker 检查结果
+11. typecheck 结果
+12. API healthz 结果
+13. 下一轮建议
+
+注意：
+本轮只做后台运营工作台，不改订单规则，不改支付，不改前台。

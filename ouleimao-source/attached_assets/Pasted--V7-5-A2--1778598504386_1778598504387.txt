@@ -1,0 +1,229 @@
+执行 V7.5-A2：直接定位并修复“确认报价生成待付款订单失败”。
+
+当前真实问题：
+用户发送的是有明确金额的报价，不是面议，不是金额为空。
+但点击“确认报价”后仍然报：
+“确认失败：生成待付款订单失败，请稍后再试”
+
+所以不要再用“面议/无金额”解释。
+必须直接定位 createPaymentOrderFromMessage / payment_orders insert 的真实失败原因，并修复。
+
+本轮只修确认报价生成订单失败。
+不做新功能。
+不接真实支付。
+不改首页。
+不改主视觉。
+不删除 conversations/messages/交付记录/上传素材。
+
+开发前必须先列出：
+1. 本次新增什么
+2. 本次修复什么
+3. 本次不动什么
+4. 是否影响视觉规范
+5. 是否影响交易规则
+6. 是否影响后台权限
+
+一、必须先复现真实错误
+
+不要猜。
+不要只看 typecheck。
+不要只说接口存在。
+
+必须用两个真实账号复现：
+
+1. A 给 B 发一个明确金额报价，例如 100 元。
+2. B 点击确认报价。
+3. 捕获后端真实错误：
+   - server console error
+   - confirm 接口返回 body
+   - payment_orders insert 报错
+   - 数据库约束报错
+   - 字段为空报错
+   - 类型不匹配报错
+
+必须在报告里写清楚：
+“真实失败原因是：xxx”
+
+二、重点检查这些位置
+
+必须逐项检查：
+
+1. message id 是否正确
+2. message.type 是否真的是 quote
+3. 报价金额字段到底存在于哪里：
+   - message.quoteData
+   - message.payload
+   - payload.amount
+   - payload.price
+   - payload.totalAmount
+   - quote_data.amount
+4. 前端发报价时金额单位是“元”还是“分”
+5. 后端 createPaymentOrderFromMessage 是否把元转换成分
+6. payment_orders.amount 是否要求整数分
+7. payment_orders insert 是否收到了 amount=null 或 amount=0
+8. buyerId 是否正确
+9. providerId 是否正确
+10. taskId 是否允许为空
+11. orderIntentId 是否允许为空
+12. conversationId 是否正确
+13. sourceMessageId 唯一索引是否冲突
+14. outTradeNo 是否要求非空
+15. paymentChannel 是否枚举不匹配
+16. paymentStatus / escrowStatus / settlementStatus / refundStatus 是否枚举不匹配
+17. payment_orders 表字段名和 drizzle schema 字段名是否一致
+18. 新增列是否已经真正落库
+19. 是否因为 NOT NULL 约束导致 insert 失败
+20. 是否因为 foreign key 约束导致 insert 失败
+
+三、立即修复真实原因
+
+根据查到的真实原因修复。
+
+常见修复方向：
+
+1. 如果 amount 字段取错：
+   统一 quote 消息金额读取逻辑。
+   明确从 payload 或 quoteData 中读取。
+   不允许前端一个字段名、后端另一个字段名。
+
+2. 如果金额单位错：
+   前端输入 100 元，后端必须存 10000 分。
+   不允许直接存 100 当作分，除非明确设计。
+
+3. 如果 buyerId/providerId 反了或为空：
+   确认报价接收方 = buyer 或 provider 的规则。
+   至少保证 payment_order 里 buyerId/providerId 都有真实 userId。
+   不能插 null。
+
+4. 如果 orderIntentId 不存在：
+   payment_orders.orderIntentId 必须允许 nullable。
+   或确认时先创建 orderIntent。
+   不允许因为 orderIntentId=null 直接失败。
+
+5. 如果 taskId 不存在：
+   taskId 必须允许 nullable。
+   因为报价可能来自服务包/1元内容/接单名片/普通私聊。
+   不允许强制 taskId。
+
+6. 如果 sourceMessageId 唯一冲突：
+   说明订单已经创建过。
+   应返回已有 orderId，而不是报错。
+   reused=true。
+
+7. 如果状态枚举不匹配：
+   统一为：
+   paymentStatus=unpaid
+   escrowStatus=not_started
+   settlementStatus=not_started
+   refundStatus=none
+
+8. 如果 outTradeNo 非空约束失败：
+   mock/none 模式也必须生成平台内部 outTradeNo。
+   例如：
+   PO_时间戳_随机数
+
+四、confirm 接口错误不能再笼统
+
+现在不能再返回：
+
+“生成待付款订单失败，请稍后再试”
+
+必须改成：
+
+1. 后端日志打印真实错误。
+2. 前端展示中文错误。
+3. 但不能泄露数据库密钥或敏感信息。
+4. 对用户展示：
+   “生成订单失败：报价金额字段异常”
+   “生成订单失败：订单状态字段异常”
+   “生成订单失败：订单已存在，请查看订单”
+   “生成订单失败：会话身份异常”
+
+五、确认报价成功后的正确结果
+
+有明确金额的报价，确认后必须：
+
+1. 返回：
+{
+  ok: true,
+  orderId: number,
+  reused: boolean,
+  message: "报价已确认，已生成待付款订单"
+}
+
+2. 写入 payment_orders：
+paymentStatus=unpaid
+escrowStatus=not_started
+settlementStatus=not_started
+refundStatus=none
+paymentChannel=none 或 mock
+amount=报价金额转分
+sourceMessageId=当前报价消息 id
+conversationId=当前会话 id
+
+3. 写入 system 消息：
+“报价已确认，已生成待付款订单”
+
+4. 前端显示“查看订单”
+5. 点击打开 /orders/:id
+6. /orders/:id/pay 可打开
+7. 支付按钮全部 disabled
+
+六、真实验收
+
+必须用两个账号真实验收：
+
+验收 1：
+A 发 100 元报价给 B。
+B 确认报价。
+必须成功生成 orderId。
+不能再出现“生成待付款订单失败”。
+
+验收 2：
+B 再次点击确认同一报价。
+不能重复创建订单。
+必须返回已有 orderId，reused=true。
+
+验收 3：
+A 不能确认自己发出的报价。
+
+验收 4：
+生成的订单 /orders/:id 能打开。
+
+验收 5：
+支付页 /orders/:id/pay 能打开，支付按钮 disabled。
+
+七、本轮禁止事项
+
+1. 不接真实支付。
+2. 不生成真实二维码。
+3. 不做真实扣款。
+4. 不做真实打款。
+5. 不做提现。
+6. 不做分账。
+7. 不删除 conversations。
+8. 不删除 messages。
+9. 不删除交付记录。
+10. 不删除上传素材。
+11. 不自动清空 user_sessions。
+12. 不改首页第一屏。
+13. 不改主视觉。
+14. 不伪造成交数据。
+
+八、完成后中文回复
+
+必须按下面格式回复：
+
+1. 这次确认报价失败的真实原因是什么。
+2. 是哪个文件、哪个函数、哪个字段导致的。
+3. payment_orders insert 实际报错是什么。
+4. 修复了哪些字段或逻辑。
+5. 100 元报价确认是否成功。
+6. 是否生成 orderId。
+7. 重复确认是否返回 reused=true。
+8. /orders/:id 是否能打开。
+9. /orders/:id/pay 是否能打开。
+10. 是否没有接真实支付。
+11. 是否没有删除 conversations/messages/交付记录/上传素材。
+12. typecheck/build 是否通过。
+13. 是否做了双账号真实验收。

@@ -1,0 +1,352 @@
+任务：V8.0-B 收款账户真实授权绑定最小落地准备
+
+0. 先记录回滚点
+
+开始前必须先记录：
+
+1. 当前 Git commit hash / Replit checkpoint
+2. 当前版本号
+3. 当前 API healthz 版本
+4. 当前 Service Worker CACHE_NAME
+5. 如果失败，如何回滚到 V7.9-P / V7.8-O 稳定版本
+
+本次必须小范围执行，不允许扩大需求。
+
+一、本次目标
+
+把 V8.0-A 的“收款账户真实授权审计报告”转成最小可落地代码准备。
+
+重点：
+
+1. 支付宝真实授权绑定优先。
+2. 微信授权暂不直接 production 开发，只做字段兼容和状态预留。
+3. 继续保留现有人工核验作为 fallback。
+4. 不影响当前投方案/报价/接单前必须有 verified 收款账户的规则。
+5. 不改支付订单、notify、payment_attempts、settlement 状态机。
+
+二、开发前 6 点
+
+1. 本次新增什么：
+
+   * OAuth 授权绑定基础字段
+   * 支付宝授权发起接口骨架
+   * 支付宝授权回调接口骨架
+   * token 加密工具
+   * 收款账户页面新增“官方授权绑定”区域
+   * 兼容人工核验与 OAuth 自动核验的状态展示
+
+2. 本次修复什么：
+
+   * 当前收款账户只能人工填写，缺少官方授权绑定能力
+   * 当前页面无法区分“人工核验”和“官方授权核验”
+   * 当前收款账户未来用于真实结算时缺少 provider_user_id / open_id / token 状态
+
+3. 本次不动什么：
+
+   * 不动支付宝支付签名
+   * 不动支付宝 notify
+   * 不动微信支付
+   * 不动 payment_attempts
+   * 不动 payment_orders
+   * 不动 settlement
+   * 不动保证金
+   * 不动首页
+   * 不动视觉主色
+   * 不接真实微信授权 production
+   * 不接真实微信转账/分账
+
+4. 是否影响视觉规范：
+
+   * 轻微影响，只改 /my/payout-account
+   * 保持白色/浅灰交易平台风
+   * 不做全站视觉改版
+
+5. 是否影响交易规则：
+
+   * 不改变交易规则
+   * OAuth 授权成功的账户 status=verified
+   * 人工填写仍然 status=pending，需管理员审核
+   * 只有 verified 账户才能投方案/报价/接单
+
+6. 是否影响后台权限：
+
+   * 不改变后台权限
+   * /admin/payout-accounts 保持 requireAdmin
+   * 后台需能看出核验方式：人工核验 / 支付宝授权 / 微信授权预留
+
+三、必须先定位现有代码
+
+修改前先输出这些定位结果：
+
+1. seller_payout_accounts 表当前字段
+2. /my/payout-account 前端文件路径
+3. GET /api/my/payout-account 后端接口路径
+4. POST /api/my/payout-account 后端接口路径
+5. /admin/payout-accounts 后台页面路径
+6. 后台审核接口路径
+7. 投方案前 verified 收款账户拦截路径
+8. 当前是否已有 session / Redis / cookie session 可用于保存 OAuth state
+9. 当前是否已有加密工具可复用
+10. 当前 env 中是否已有 ALIPAY_APP_ID / ALIPAY_PRIVATE_KEY / ALIPAY_PUBLIC_KEY
+
+四、数据库字段设计
+
+请检查当前表名到底是 seller_payout_accounts 还是 payout_accounts，不要凭空新建重复表。
+
+在现有 seller_payout_accounts 表上做幂等 migration，新增字段：
+
+* oauth_provider text default 'manual'
+* provider_user_id text
+* provider_open_id text
+* provider_union_id text
+* access_token_enc text
+* refresh_token_enc text
+* token_expires_at timestamp
+* refresh_expires_at timestamp
+* oauth_authed_at timestamp
+* reauth_required boolean default false
+
+注意：
+
+1. 不要删除旧字段。
+2. 不要破坏当前 status / verified_at / rejected_reason。
+3. 同一 provider_user_id 不应绑定多个欧雷猫账号，若能安全加唯一索引就加；如果无法安全加，请先说明风险。
+4. token 字段不能明文展示给前端。
+
+五、后端 OAuth 最小接口
+
+新增或复用 oauth 路由，至少设计并实现以下接口骨架：
+
+1. GET /api/oauth/alipay/authorize
+
+要求：
+
+* requireAuth
+* 生成随机 state
+* state 必须绑定当前 userId
+* state TTL 建议 10 分钟
+* 返回 authUrl
+* authUrl 使用支付宝授权地址
+* redirect_uri 从 env 读取：ALIPAY_OAUTH_REDIRECT_URI
+* 如果缺少 ALIPAY_APP_ID 或 redirect_uri，返回明确错误，不要崩溃
+
+2. GET /api/oauth/alipay/callback
+
+要求：
+
+* 校验 state
+* 校验 auth_code 是否存在
+* 调用 alipay.system.oauth.token 的代码可以先做真实实现或 mock-safe 实现
+* 如果 env 不完整，必须返回 oauth=error&reason=config_missing
+* 成功后写入 seller_payout_accounts：
+
+  * payoutType/channel = alipay
+  * oauth_provider = alipay
+  * provider_user_id = user_id
+  * provider_open_id = open_id
+  * access_token_enc = 加密后的 access_token
+  * refresh_token_enc = 加密后的 refresh_token
+  * token_expires_at
+  * refresh_expires_at
+  * oauth_authed_at = now
+  * status = verified
+  * verified_at = now
+  * reauth_required = false
+* 成功后 redirect 到 /my/payout-account?oauth=success
+* 失败后 redirect 到 /my/payout-account?oauth=error&reason=xxx
+
+3. GET /api/oauth/wechat/authorize
+
+本轮只做预留，不做 production：
+
+* 如果 WECHAT_APP_ID / WECHAT_APP_SECRET / WECHAT_OAUTH_REDIRECT_URI 不完整，返回明确错误
+* 页面可显示“微信授权绑定需完成 AppID/备案配置后开放”
+* 不允许假装微信授权已经完成
+
+六、token 加密工具
+
+新增或复用加密工具：
+
+* AES-256-GCM
+* TOKEN_ENCRYPTION_KEY 从 env 读取
+* 如果缺少 TOKEN_ENCRYPTION_KEY，OAuth callback 不允许写入 token
+* token 不允许明文落库
+* token 不允许返回给前端
+
+七、前端 /my/payout-account 改造
+
+页面必须分成两块：
+
+第一块：官方授权绑定，推荐方式
+
+展示：
+
+* 支付宝授权绑定按钮
+* 微信授权绑定按钮
+
+支付宝按钮逻辑：
+
+* 调用 /api/oauth/alipay/authorize
+* 成功拿到 authUrl 后跳转
+* 如果返回 config_missing，显示“支付宝授权配置未完成，请联系平台管理员”
+* 授权成功回来 ?oauth=success 时显示成功提示
+
+微信按钮逻辑：
+
+* 如果后端返回 config_missing，显示“微信授权绑定需完成 AppID 和备案配置后开放”
+* 不要写“建设中”
+* 不要假装已完成
+
+说明文案：
+
+“官方授权用于确认收款账户归属。平台仅获取用于结算核验的账户标识，不读取账户余额、交易流水或支付密码。”
+
+禁止出现：
+
+* 钱包
+* 余额
+* 充值
+* 提现
+* 秒到账
+* 自动到账
+
+第二块：人工核验登记，备用方式
+
+保留现有表单：
+
+* 支付宝账号
+* 微信收款资料
+* 真实姓名
+* 联系手机
+
+但必须明确：
+
+“人工核验登记作为备用方式，提交后需平台审核。审核通过后才可投方案/报价/接单。”
+
+八、后台 /admin/payout-accounts 增强
+
+后台列表需要显示：
+
+1. 核验方式：
+
+   * 人工核验
+   * 支付宝授权
+   * 微信授权预留
+
+2. 授权状态：
+
+   * 已授权
+   * 需重新授权
+   * 人工审核中
+   * 已拒绝
+
+3. 授权时间 oauth_authed_at
+
+4. provider_user_id / provider_open_id 前端脱敏展示，不展示完整 token
+
+5. 对 OAuth 账户允许“重置授权”：
+
+   * 清空 access_token_enc / refresh_token_enc
+   * reauth_required = true
+   * status 可设为 pending 或 reauth_required，必须说明选择原因
+
+九、兼容当前人工核验
+
+必须满足：
+
+1. 人工填写账户仍为 pending。
+2. 管理员通过后仍为 verified。
+3. OAuth 授权成功直接 verified。
+4. 投方案/报价/接单仍只认 status=verified。
+5. rejected / pending / reauth_required 都不能投方案。
+
+十、验收要求
+
+必须真实验收，不允许只报 typecheck。
+
+请验证：
+
+1. env 缺失时，支付宝授权按钮不会崩溃，会显示明确错误。
+2. /api/oauth/alipay/authorize 在配置缺失时返回 config_missing。
+3. /api/oauth/alipay/authorize 在配置齐全时能返回 authUrl。
+4. callback state 不匹配时拒绝处理。
+5. token 不会明文返回前端。
+6. /my/payout-account 能显示：
+
+   * 官方授权绑定区域
+   * 人工核验备用区域
+   * 当前账户状态
+   * 核验方式
+7. /admin/payout-accounts 能显示核验方式。
+8. 人工核验旧流程不受影响。
+9. 投方案 verified 拦截逻辑不受影响。
+
+十一、截图验收
+
+提供：
+
+1. 电脑端 /my/payout-account
+2. 手机端 /my/payout-account
+3. 授权配置缺失提示截图
+4. 后台 /admin/payout-accounts 核验方式列截图
+5. 手动核验账户仍能显示状态截图
+
+十二、关键词扫描
+
+用户前台搜索以下词：
+
+* 钱包
+* 余额
+* 充值
+* 提现
+* 秒到账
+* 自动到账
+* 建设中
+
+用户前台核心路径不得出现这些词。
+
+十三、Service Worker 检查
+
+如果修改前台页面：
+
+1. 检查 /my/payout-account 是否在 network-only
+2. 如需要，升级 CACHE_NAME
+3. 确保旧缓存不会展示旧页面
+
+十四、必须运行
+
+1. typecheck
+2. 前端 workflow / build 验证
+3. API healthz
+4. 如新增 migration，确认 DB 字段真实存在
+
+十五、最终报告格式
+
+请输出：
+
+1. 当前 checkpoint / commit hash
+2. 修改了哪些文件
+3. 新增了哪些字段
+4. 是否新增 migration，是否执行成功
+5. OAuth state 存在哪里
+6. TOKEN_ENCRYPTION_KEY 是否需要新增 env
+7. 支付宝授权接口是否完成
+8. 支付宝 callback 是否完成
+9. 微信授权是否只是预留，是否明确说明
+10. 人工核验是否保留
+11. 投方案拦截是否不受影响
+12. 前端截图结果
+13. 后台截图结果
+14. 关键词扫描结果
+15. Service Worker 检查结果
+16. typecheck 结果
+17. API healthz 结果
+18. 未完成项和下一步
+
+注意：
+本轮目标是“支付宝授权绑定最小可落地 + 微信授权预留 + 人工核验兼容”。
+不要做微信 production。
+不要改支付订单。
+不要改分账。
+不要改保证金。
+不要做大重构。

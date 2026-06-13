@@ -1,0 +1,114 @@
+V8.1-D2.1 小修前 6 点声明：
+
+新增：无
+修复：
+1）服务方履约保证金待缴截止时间必须统一为 24 小时，不允许 48 小时。
+2）未缴保证金超时不能标记为 forfeited，应标记为 expired 或仅展示“已超时未缴”。
+3）明确 forfeited 只能用于“已缴纳保证金后，经后台仲裁裁决扣除”的场景。
+不动：支付宝/微信支付、notify、payment_attempts、payment_orders、settlement、真实保证金支付、退款、赔付、后台仲裁、首页。
+视觉规范：轻微影响，只改保证金倒计时/状态文案。
+交易规则：修正保证金状态语义，不新增真实资金流动。
+后台权限：不影响。
+
+本轮目标：
+只修正 V8.1-D2 中的两个逻辑问题：
+- 48h 改为 24h
+- not_paid 超时不能变 forfeited
+
+一、截止时间统一为 24 小时
+
+请全局搜索以下关键词：
+48h
+48 hours
+48小时
+addHours(..., 48)
+24 * 2
+172800
+
+如果有任何服务方保证金 payDeadlineAt / providerDepositDeadlineAt 使用 48 小时，全部改为 24 小时。
+
+正确规则：
+- provider_deposits.payDeadlineAt = selectedAt + 24 hours
+- order_intents.providerDepositDeadlineAt = selectedAt + 24 hours
+- order_intents.buyerPaymentDeadlineAt = selectedAt + 24 hours
+
+如果代码里使用 now + 24h，也可以，但买家付款截止和服务方保证金截止必须同源、同一时间基准，不能一个按 selectedAt、一个按 createdAt 导致不一致。
+
+二、修正未缴超时状态语义
+
+当前报告中写到：
+status=not_paid 且 payDeadlineAt < now → 改为 forfeited
+
+这个是错误逻辑，必须删除或修正。
+
+正确规则：
+1. provider_deposits.status = not_paid 表示服务方尚未缴纳。
+2. not_paid 超时后只能显示“已超时未缴”。
+3. 如果本轮需要落库状态，可以新增/使用 expired。
+4. 如果本轮不落库，只在前端根据 payDeadlineAt < now 展示“已超时未缴”，也可以。
+5. not_paid 超时绝不能进入 forfeited。
+
+三、forfeited 的唯一语义
+
+请在代码注释或状态映射里明确：
+
+forfeited 只能表示：
+服务方已经缴纳保证金，保证金处于 held 状态后，因订单纠纷/违约，经后台仲裁裁决后被扣除或赔付。
+
+禁止：
+- not_paid → forfeited
+- pending → forfeited
+- 未缴纳保证金 → forfeited
+- 超时未缴保证金 → forfeited
+
+四、前端文案修正
+
+如果保证金未缴且超时，页面显示：
+
+“已超时未缴”
+
+说明：
+“服务方未在规定时间内缴纳履约保证金。后续版本将支持订单意向失效和申诉处理。”
+
+不要显示：
+- 已扣除
+- 已没收
+- 已赔付
+- forfeited
+- 保证金已扣
+
+因为此时服务方没有缴钱。
+
+五、/my/deposits 状态展示
+
+task 类型保证金：
+
+status=not_paid 且未超时：
+显示“待缴纳”
+
+status=not_paid 且 payDeadlineAt 已过：
+显示“已超时未缴”
+
+status=held：
+显示“已缴纳，履约保障中”
+
+status=released：
+显示“已退还”
+
+status=forfeited：
+显示“已扣除”，但只允许用于已缴纳后仲裁扣除场景。
+
+六、验收要求
+
+1. 全局搜索确认没有服务方保证金 48h 逻辑。
+2. 选中方案后 provider_deposits.payDeadlineAt 为当前时间 + 24 小时。
+3. order_intents.providerDepositDeadlineAt 为当前时间 + 24 小时。
+4. 页面倒计时显示接近 24 小时，而不是 48 小时。
+5. 未缴保证金超时不显示“已扣除/已没收/forfeited”。
+6. 代码中不存在 not_paid → forfeited 的逻辑。
+7. typecheck 0 错。
+8. 不改支付、notify、payment_orders、settlements。
+9. 输出报告说明：
+   - 哪些地方从 48h 改为 24h
+   - not_paid 超时现在如何展示
+   - forfeited 语义是否已限定为“已缴纳后仲裁扣除”

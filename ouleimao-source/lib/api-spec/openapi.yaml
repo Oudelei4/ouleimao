@@ -1,0 +1,1993 @@
+openapi: 3.1.0
+info:
+  title: Api
+  version: 0.1.0
+  description: AI接单广场 V5 API
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: users
+  - name: tasks
+  - name: applications
+  - name: orders
+  - name: messages
+  - name: notifications
+  - name: wallet
+  - name: reviews
+  - name: reports
+  - name: admin
+
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # ─── Users ───────────────────────────────────────────────────────────────────
+  /users/me:
+    get:
+      operationId: getMe
+      tags: [users]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  /users/{id}:
+    get:
+      operationId: getUser
+      tags: [users]
+      summary: Get user public profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+
+  /users/{id}/works:
+    get:
+      operationId: getUserWorks
+      tags: [users]
+      summary: Get user portfolio works
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Works list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Work"
+
+  /users/{id}/reviews:
+    get:
+      operationId: getUserReviews
+      tags: [users]
+      summary: Get user reviews
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reviews
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Review"
+
+  # ─── Tasks ────────────────────────────────────────────────────────────────────
+  /tasks:
+    get:
+      operationId: listTasks
+      tags: [tasks]
+      summary: List tasks with filters
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: budgetMin
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: budgetMax
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: isUrgent
+          in: query
+          schema:
+            type: ["boolean", "null"]
+        - name: needDeposit
+          in: query
+          schema:
+            type: ["boolean", "null"]
+        - name: allowPhased
+          in: query
+          schema:
+            type: ["boolean", "null"]
+        - name: allowNegotiate
+          in: query
+          schema:
+            type: ["boolean", "null"]
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Task list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+
+    post:
+      operationId: createTask
+      tags: [tasks]
+      summary: Create a new task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskBody"
+      responses:
+        "201":
+          description: Created task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+
+  /tasks/featured:
+    get:
+      operationId: getFeaturedTasks
+      tags: [tasks]
+      summary: Get featured/homepage tasks
+      responses:
+        "200":
+          description: Featured tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Task"
+
+  /tasks/video:
+    get:
+      operationId: listVideoTasks
+      tags: [tasks]
+      summary: List AI video tasks
+      parameters:
+        - name: videoType
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: duration
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+      responses:
+        "200":
+          description: Video task list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+
+  /tasks/my:
+    get:
+      operationId: getMyTasks
+      tags: [tasks]
+      summary: Get my published tasks
+      responses:
+        "200":
+          description: My tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Task"
+
+  /tasks/{id}:
+    get:
+      operationId: getTask
+      tags: [tasks]
+      summary: Get task detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Task detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskDetail"
+
+  /tasks/{id}/clarifications:
+    get:
+      operationId: getTaskClarifications
+      tags: [tasks]
+      summary: Get task clarification questions
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Clarifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Clarification"
+
+    post:
+      operationId: createClarification
+      tags: [tasks]
+      summary: Post a clarification question
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateClarificationBody"
+      responses:
+        "201":
+          description: Created clarification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Clarification"
+
+  /tasks/{id}/price-comments:
+    get:
+      operationId: getTaskPriceComments
+      tags: [tasks]
+      summary: Get price discussion comments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Price comments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Comment"
+
+  # ─── Applications ──────────────────────────────────────────────────────────
+  /tasks/{taskId}/applications:
+    get:
+      operationId: getTaskApplications
+      tags: [applications]
+      summary: Get applications for a task
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Applications list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Application"
+
+    post:
+      operationId: applyForTask
+      tags: [applications]
+      summary: Apply for a task with a quote
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateApplicationBody"
+      responses:
+        "201":
+          description: Application created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Application"
+
+  /applications/my:
+    get:
+      operationId: getMyApplications
+      tags: [applications]
+      summary: Get my applications
+      responses:
+        "200":
+          description: My applications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Application"
+
+  # ─── Orders ────────────────────────────────────────────────────────────────
+  /orders:
+    get:
+      operationId: listOrders
+      tags: [orders]
+      summary: List my orders (both sides)
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Orders list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /orders/{id}:
+    get:
+      operationId: getOrder
+      tags: [orders]
+      summary: Get order detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Order detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderDetail"
+
+  /orders/{id}/stages:
+    get:
+      operationId: getOrderStages
+      tags: [orders]
+      summary: Get order phases/stages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Stages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OrderStage"
+
+  # ─── Messages ──────────────────────────────────────────────────────────────
+  /conversations:
+    get:
+      operationId: listConversations
+      tags: [messages]
+      summary: List conversations
+      parameters:
+        - name: filter
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Conversation"
+
+  /conversations/{id}/messages:
+    get:
+      operationId: getMessages
+      tags: [messages]
+      summary: Get messages in a conversation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      summary: Send a message
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageBody"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  # ─── Notifications ─────────────────────────────────────────────────────────
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags: [notifications]
+      summary: List notifications
+      responses:
+        "200":
+          description: Notifications
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Notification"
+
+  # ─── Wallet ────────────────────────────────────────────────────────────────
+  /wallet:
+    get:
+      operationId: getWallet
+      tags: [wallet]
+      summary: Get wallet balance
+      responses:
+        "200":
+          description: Wallet info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /wallet/transactions:
+    get:
+      operationId: listTransactions
+      tags: [wallet]
+      summary: List wallet transactions
+      responses:
+        "200":
+          description: Transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+
+  # ─── Reports ───────────────────────────────────────────────────────────────
+  /reports:
+    post:
+      operationId: createReport
+      tags: [reports]
+      summary: Submit a report
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateReportBody"
+      responses:
+        "201":
+          description: Report submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Report"
+
+  # ─── Admin ─────────────────────────────────────────────────────────────────
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [admin]
+      summary: Get admin dashboard stats
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminStats"
+
+  /admin/users:
+    get:
+      operationId: adminListUsers
+      tags: [admin]
+      summary: Admin list users
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: search
+          in: query
+          schema:
+            type: ["string", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminUserListResponse"
+
+  /admin/tasks:
+    get:
+      operationId: adminListTasks
+      tags: [admin]
+      summary: Admin list tasks
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Tasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResponse"
+
+  /admin/orders:
+    get:
+      operationId: adminListOrders
+      tags: [admin]
+      summary: Admin list orders
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Orders
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Order"
+
+  /admin/reports:
+    get:
+      operationId: adminListReports
+      tags: [admin]
+      summary: Admin list reports
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: ["integer", "null"]
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Reports
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Report"
+
+  /admin/arbitrations:
+    get:
+      operationId: adminListArbitrations
+      tags: [admin]
+      summary: Admin list arbitration cases
+      responses:
+        "200":
+          description: Arbitration cases
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ArbitrationCase"
+
+  /admin/withdrawals:
+    get:
+      operationId: adminListWithdrawals
+      tags: [admin]
+      summary: Admin list withdrawal requests
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Withdrawal requests
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WithdrawalRequest"
+
+  /admin/transactions:
+    get:
+      operationId: adminListTransactions
+      tags: [admin]
+      summary: Admin list all transactions
+      responses:
+        "200":
+          description: Transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+
+  /admin/deposits:
+    get:
+      operationId: adminListDeposits
+      tags: [admin]
+      summary: Admin list all deposit records
+      responses:
+        "200":
+          description: Deposits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DepositRecord"
+
+  /admin/audit-logs:
+    get:
+      operationId: adminListAuditLogs
+      tags: [admin]
+      summary: Admin list audit logs
+      responses:
+        "200":
+          description: Audit logs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditLog"
+
+  /admin/categories:
+    get:
+      operationId: adminListCategories
+      tags: [admin]
+      summary: Admin list categories
+      responses:
+        "200":
+          description: Categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+
+  /admin/content-reviews:
+    get:
+      operationId: adminListContentReviews
+      tags: [admin]
+      summary: Admin content moderation queue
+      responses:
+        "200":
+          description: Content review items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ContentReviewItem"
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+
+    # ── User ──────────────────────────────────────────────────────────────────
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        nickname:
+          type: string
+        avatar:
+          type: ["string", "null"]
+        role:
+          type: string
+          description: "user | admin"
+        creditScore:
+          type: integer
+        hasDeposit:
+          type: boolean
+        isVerified:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - nickname
+        - role
+        - creditScore
+        - hasDeposit
+        - isVerified
+        - createdAt
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        nickname:
+          type: string
+        avatar:
+          type: ["string", "null"]
+        bio:
+          type: ["string", "null"]
+        skills:
+          type: array
+          items:
+            type: string
+        aiTools:
+          type: array
+          items:
+            type: string
+        orderCount:
+          type: integer
+        goodRating:
+          type: number
+        onTimeRate:
+          type: number
+        avgResponseTime:
+          type: string
+        acceptStatus:
+          type: string
+        supportPhased:
+          type: boolean
+        supportLongVideo:
+          type: boolean
+        hasDeposit:
+          type: boolean
+        creditScore:
+          type: integer
+        isVerified:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - nickname
+        - bio
+        - skills
+        - aiTools
+        - orderCount
+        - goodRating
+        - onTimeRate
+        - avgResponseTime
+        - acceptStatus
+        - supportPhased
+        - supportLongVideo
+        - hasDeposit
+        - creditScore
+        - isVerified
+        - createdAt
+
+    Work:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: ["string", "null"]
+        coverUrl:
+          type: ["string", "null"]
+        videoUrl:
+          type: ["string", "null"]
+        category:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        likeCount:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - title
+        - category
+        - tags
+        - likeCount
+        - createdAt
+
+    # ── Task ──────────────────────────────────────────────────────────────────
+    Task:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        category:
+          type: string
+        budgetType:
+          type: string
+          description: "fixed | range | negotiable"
+        budgetMin:
+          type: ["integer", "null"]
+        budgetMax:
+          type: ["integer", "null"]
+        budgetFixed:
+          type: ["integer", "null"]
+        deadline:
+          type: string
+        isUrgent:
+          type: boolean
+        needDeposit:
+          type: boolean
+        allowPhased:
+          type: boolean
+        allowNegotiate:
+          type: boolean
+        applicationCount:
+          type: integer
+        commentCount:
+          type: integer
+        clarificationCount:
+          type: integer
+        status:
+          type: string
+        publisherId:
+          type: integer
+        publisherNickname:
+          type: string
+        publisherAvatar:
+          type: ["string", "null"]
+        publisherCreditScore:
+          type: integer
+        createdAt:
+          type: string
+        videoType:
+          type: ["string", "null"]
+        videoDuration:
+          type: ["string", "null"]
+      required:
+        - id
+        - title
+        - category
+        - budgetType
+        - deadline
+        - isUrgent
+        - needDeposit
+        - allowPhased
+        - allowNegotiate
+        - applicationCount
+        - commentCount
+        - clarificationCount
+        - status
+        - publisherId
+        - publisherNickname
+        - publisherCreditScore
+        - createdAt
+
+    TaskListResponse:
+      type: object
+      properties:
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/Task"
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+      required:
+        - tasks
+        - total
+        - page
+        - pageSize
+
+    TaskDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        budgetType:
+          type: string
+        budgetMin:
+          type: ["integer", "null"]
+        budgetMax:
+          type: ["integer", "null"]
+        budgetFixed:
+          type: ["integer", "null"]
+        deadline:
+          type: string
+        isUrgent:
+          type: boolean
+        needDeposit:
+          type: boolean
+        depositAmount:
+          type: ["integer", "null"]
+        allowPhased:
+          type: boolean
+        allowNegotiate:
+          type: boolean
+        publicComments:
+          type: boolean
+        deliverables:
+          type: ["string", "null"]
+        revisionCount:
+          type: ["integer", "null"]
+        ownershipNotes:
+          type: ["string", "null"]
+        status:
+          type: string
+        publisherId:
+          type: integer
+        publisherNickname:
+          type: string
+        publisherAvatar:
+          type: ["string", "null"]
+        publisherCreditScore:
+          type: integer
+        applicationCount:
+          type: integer
+        clarificationCount:
+          type: integer
+        commentCount:
+          type: integer
+        refImages:
+          type: array
+          items:
+            type: string
+        videoType:
+          type: ["string", "null"]
+        videoDuration:
+          type: ["string", "null"]
+        videoRatio:
+          type: ["string", "null"]
+        platform:
+          type: ["string", "null"]
+        needScript:
+          type: boolean
+        needVoiceover:
+          type: boolean
+        needSubtitle:
+          type: boolean
+        isCommercial:
+          type: boolean
+        isExclusive:
+          type: boolean
+        createdAt:
+          type: string
+      required:
+        - id
+        - title
+        - category
+        - description
+        - budgetType
+        - deadline
+        - isUrgent
+        - needDeposit
+        - allowPhased
+        - allowNegotiate
+        - publicComments
+        - status
+        - publisherId
+        - publisherNickname
+        - publisherCreditScore
+        - applicationCount
+        - clarificationCount
+        - commentCount
+        - refImages
+        - needScript
+        - needVoiceover
+        - needSubtitle
+        - isCommercial
+        - isExclusive
+        - createdAt
+
+    CreateTaskBody:
+      type: object
+      properties:
+        title:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        budgetType:
+          type: string
+        budgetMin:
+          type: ["integer", "null"]
+        budgetMax:
+          type: ["integer", "null"]
+        budgetFixed:
+          type: ["integer", "null"]
+        deadline:
+          type: string
+        publishMode:
+          type: string
+          description: "quick | video | dream | professional"
+      required:
+        - title
+        - category
+        - description
+        - budgetType
+        - deadline
+        - publishMode
+
+    Clarification:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: integer
+        userId:
+          type: integer
+        userNickname:
+          type: string
+        userAvatar:
+          type: ["string", "null"]
+        question:
+          type: string
+        answer:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - taskId
+        - userId
+        - userNickname
+        - question
+        - createdAt
+
+    CreateClarificationBody:
+      type: object
+      properties:
+        question:
+          type: string
+      required:
+        - question
+
+    Comment:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: integer
+        userId:
+          type: integer
+        userNickname:
+          type: string
+        userAvatar:
+          type: ["string", "null"]
+        content:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - taskId
+        - userId
+        - userNickname
+        - content
+        - createdAt
+
+    # ── Application ───────────────────────────────────────────────────────────
+    Application:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: integer
+        taskTitle:
+          type: string
+        applicantId:
+          type: integer
+        applicantNickname:
+          type: string
+        applicantAvatar:
+          type: ["string", "null"]
+        applicantHasDeposit:
+          type: boolean
+        applicantCreditScore:
+          type: integer
+        quoteAmount:
+          type: integer
+        period:
+          type: string
+        deliverables:
+          type: string
+        revisionCount:
+          type: integer
+        supportPhased:
+          type: boolean
+        needDeposit:
+          type: boolean
+        depositAmount:
+          type: ["integer", "null"]
+        ownershipNotes:
+          type: ["string", "null"]
+        description:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - taskId
+        - taskTitle
+        - applicantId
+        - applicantNickname
+        - applicantHasDeposit
+        - applicantCreditScore
+        - quoteAmount
+        - period
+        - deliverables
+        - revisionCount
+        - supportPhased
+        - needDeposit
+        - description
+        - status
+        - createdAt
+
+    CreateApplicationBody:
+      type: object
+      properties:
+        quoteAmount:
+          type: integer
+        period:
+          type: string
+        deliverables:
+          type: string
+        revisionCount:
+          type: integer
+        supportPhased:
+          type: boolean
+        needDeposit:
+          type: boolean
+        depositAmount:
+          type: ["integer", "null"]
+        ownershipNotes:
+          type: ["string", "null"]
+        description:
+          type: string
+      required:
+        - quoteAmount
+        - period
+        - deliverables
+        - revisionCount
+        - supportPhased
+        - needDeposit
+        - description
+
+    # ── Order ─────────────────────────────────────────────────────────────────
+    Order:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: integer
+        taskTitle:
+          type: string
+        buyerId:
+          type: integer
+        buyerNickname:
+          type: string
+        buyerAvatar:
+          type: ["string", "null"]
+        sellerId:
+          type: integer
+        sellerNickname:
+          type: string
+        sellerAvatar:
+          type: ["string", "null"]
+        amount:
+          type: integer
+        status:
+          type: string
+        paymentStatus:
+          type: string
+        isPhased:
+          type: boolean
+        stageCount:
+          type: integer
+        deadline:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - taskId
+        - taskTitle
+        - buyerId
+        - buyerNickname
+        - sellerId
+        - sellerNickname
+        - amount
+        - status
+        - paymentStatus
+        - isPhased
+        - stageCount
+        - deadline
+        - createdAt
+
+    OrderDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        taskId:
+          type: integer
+        taskTitle:
+          type: string
+        taskDescription:
+          type: string
+        buyerId:
+          type: integer
+        buyerNickname:
+          type: string
+        buyerAvatar:
+          type: ["string", "null"]
+        sellerId:
+          type: integer
+        sellerNickname:
+          type: string
+        sellerAvatar:
+          type: ["string", "null"]
+        amount:
+          type: integer
+        platformFee:
+          type: integer
+        status:
+          type: string
+        paymentStatus:
+          type: string
+        isPhased:
+          type: boolean
+        revisionCount:
+          type: integer
+        usedRevisions:
+          type: integer
+        deliverables:
+          type: string
+        ownershipNotes:
+          type: ["string", "null"]
+        deadline:
+          type: string
+        createdAt:
+          type: string
+        depositAmount:
+          type: ["integer", "null"]
+      required:
+        - id
+        - taskId
+        - taskTitle
+        - taskDescription
+        - buyerId
+        - buyerNickname
+        - sellerId
+        - sellerNickname
+        - amount
+        - platformFee
+        - status
+        - paymentStatus
+        - isPhased
+        - revisionCount
+        - usedRevisions
+        - deliverables
+        - deadline
+        - createdAt
+
+    OrderStage:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: integer
+        stageIndex:
+          type: integer
+        name:
+          type: string
+        amount:
+          type: integer
+        deliverables:
+          type: string
+        deadline:
+          type: string
+        status:
+          type: string
+        allowRevision:
+          type: boolean
+        acceptanceCriteria:
+          type: ["string", "null"]
+      required:
+        - id
+        - orderId
+        - stageIndex
+        - name
+        - amount
+        - deliverables
+        - deadline
+        - status
+        - allowRevision
+
+    # ── Message ───────────────────────────────────────────────────────────────
+    Conversation:
+      type: object
+      properties:
+        id:
+          type: integer
+        otherUserId:
+          type: integer
+        otherUserNickname:
+          type: string
+        otherUserAvatar:
+          type: ["string", "null"]
+        otherUserHasDeposit:
+          type: boolean
+        relatedTaskId:
+          type: ["integer", "null"]
+        relatedTaskTitle:
+          type: ["string", "null"]
+        relatedOrderId:
+          type: ["integer", "null"]
+        lastMessage:
+          type: string
+        lastMessageAt:
+          type: string
+        unreadCount:
+          type: integer
+        quoteAmount:
+          type: ["integer", "null"]
+        isEscrowed:
+          type: boolean
+        conversationStatus:
+          type: string
+      required:
+        - id
+        - otherUserId
+        - otherUserNickname
+        - otherUserHasDeposit
+        - lastMessage
+        - lastMessageAt
+        - unreadCount
+        - isEscrowed
+        - conversationStatus
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+        conversationId:
+          type: integer
+        senderId:
+          type: integer
+        senderNickname:
+          type: string
+        senderAvatar:
+          type: ["string", "null"]
+        type:
+          type: string
+          description: "text | quote | delivery | system | stage-plan"
+        content:
+          type: string
+        quoteData:
+          type: ["object", "null"]
+        deliveryData:
+          type: ["object", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - conversationId
+        - senderId
+        - senderNickname
+        - type
+        - content
+        - createdAt
+
+    SendMessageBody:
+      type: object
+      properties:
+        type:
+          type: string
+        content:
+          type: string
+      required:
+        - type
+        - content
+
+    # ── Notification ──────────────────────────────────────────────────────────
+    Notification:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          type: string
+        title:
+          type: string
+        content:
+          type: string
+        isRead:
+          type: boolean
+        relatedId:
+          type: ["integer", "null"]
+        relatedType:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - type
+        - title
+        - content
+        - isRead
+        - createdAt
+
+    # ── Wallet ────────────────────────────────────────────────────────────────
+    Wallet:
+      type: object
+      properties:
+        userId:
+          type: integer
+        available:
+          type: integer
+        escrowed:
+          type: integer
+        pending:
+          type: integer
+        frozenDeposit:
+          type: integer
+        taskDeposit:
+          type: integer
+        baseDepositStatus:
+          type: string
+        totalEarned:
+          type: integer
+        platformFeeTotal:
+          type: integer
+      required:
+        - userId
+        - available
+        - escrowed
+        - pending
+        - frozenDeposit
+        - taskDeposit
+        - baseDepositStatus
+        - totalEarned
+        - platformFeeTotal
+
+    Transaction:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        type:
+          type: string
+        amount:
+          type: integer
+        description:
+          type: string
+        status:
+          type: string
+        relatedOrderId:
+          type: ["integer", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - type
+        - amount
+        - description
+        - status
+        - createdAt
+
+    # ── Review ────────────────────────────────────────────────────────────────
+    Review:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: integer
+        reviewerId:
+          type: integer
+        reviewerNickname:
+          type: string
+        reviewerAvatar:
+          type: ["string", "null"]
+        targetId:
+          type: integer
+        rating:
+          type: integer
+        content:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - orderId
+        - reviewerId
+        - reviewerNickname
+        - targetId
+        - rating
+        - content
+        - tags
+        - createdAt
+
+    # ── Report ────────────────────────────────────────────────────────────────
+    Report:
+      type: object
+      properties:
+        id:
+          type: integer
+        reporterId:
+          type: integer
+        targetType:
+          type: string
+          description: "task | user | work | message | order | comment"
+        targetId:
+          type: integer
+        reason:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - reporterId
+        - targetType
+        - targetId
+        - reason
+        - description
+        - status
+        - createdAt
+
+    CreateReportBody:
+      type: object
+      properties:
+        targetType:
+          type: string
+        targetId:
+          type: integer
+        reason:
+          type: string
+        description:
+          type: string
+      required:
+        - targetType
+        - targetId
+        - reason
+        - description
+
+    # ── Admin ─────────────────────────────────────────────────────────────────
+    AdminStats:
+      type: object
+      properties:
+        totalUsers:
+          type: integer
+        newUsersToday:
+          type: integer
+        totalTasks:
+          type: integer
+        activeTasks:
+          type: integer
+        pendingPaymentOrders:
+          type: integer
+        arbitrationOrders:
+          type: integer
+        escrowedAmount:
+          type: integer
+        depositAmount:
+          type: integer
+        pendingWithdrawal:
+          type: integer
+        platformFeeTotal:
+          type: integer
+        pendingReports:
+          type: integer
+        pendingFeedbacks:
+          type: integer
+      required:
+        - totalUsers
+        - newUsersToday
+        - totalTasks
+        - activeTasks
+        - pendingPaymentOrders
+        - arbitrationOrders
+        - escrowedAmount
+        - depositAmount
+        - pendingWithdrawal
+        - platformFeeTotal
+        - pendingReports
+        - pendingFeedbacks
+
+    AdminUserListResponse:
+      type: object
+      properties:
+        users:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminUser"
+        total:
+          type: integer
+        page:
+          type: integer
+      required:
+        - users
+        - total
+        - page
+
+    AdminUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        nickname:
+          type: string
+        avatar:
+          type: ["string", "null"]
+        email:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        creditScore:
+          type: integer
+        hasDeposit:
+          type: boolean
+        isVerified:
+          type: boolean
+        status:
+          type: string
+        taskCount:
+          type: integer
+        orderCount:
+          type: integer
+        violationCount:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - nickname
+        - creditScore
+        - hasDeposit
+        - isVerified
+        - status
+        - taskCount
+        - orderCount
+        - violationCount
+        - createdAt
+
+    ArbitrationCase:
+      type: object
+      properties:
+        id:
+          type: integer
+        orderId:
+          type: integer
+        orderTitle:
+          type: string
+        buyerNickname:
+          type: string
+        sellerNickname:
+          type: string
+        amount:
+          type: integer
+        reason:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - orderId
+        - orderTitle
+        - buyerNickname
+        - sellerNickname
+        - amount
+        - reason
+        - status
+        - createdAt
+
+    WithdrawalRequest:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        userNickname:
+          type: string
+        amount:
+          type: integer
+        method:
+          type: string
+        accountInfo:
+          type: string
+        status:
+          type: string
+        adminNote:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - userNickname
+        - amount
+        - method
+        - accountInfo
+        - status
+        - createdAt
+
+    DepositRecord:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        userNickname:
+          type: string
+        depositType:
+          type: string
+        amount:
+          type: integer
+        status:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - userNickname
+        - depositType
+        - amount
+        - status
+        - createdAt
+
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: integer
+        adminId:
+          type: integer
+        adminNickname:
+          type: string
+        action:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: integer
+        note:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - adminId
+        - adminNickname
+        - action
+        - targetType
+        - targetId
+        - createdAt
+
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        slug:
+          type: string
+        parentId:
+          type: ["integer", "null"]
+        icon:
+          type: ["string", "null"]
+        sortOrder:
+          type: integer
+      required:
+        - id
+        - name
+        - slug
+        - sortOrder
+
+    ContentReviewItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+        targetId:
+          type: integer
+        targetTitle:
+          type: string
+        userId:
+          type: integer
+        userNickname:
+          type: string
+        riskLevel:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - type
+        - targetId
+        - targetTitle
+        - userId
+        - userNickname
+        - riskLevel
+        - reason
+        - status
+        - createdAt

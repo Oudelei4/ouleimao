@@ -1,0 +1,50 @@
+{
+  "name": "欧雷猫",
+  "short_name": "欧雷猫",
+  "description": "AI供需撮合平台 — 发需求、找创作者、安全交易",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1677FF",
+  "orientation": "portrait-primary",
+  "lang": "zh-CN",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/brand/ouleimao-logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/ouleimao-logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/ouleimao-logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "screenshots": [],
+  "shortcuts": [
+    {
+      "name": "我的消息",
+      "short_name": "消息",
+      "description": "查看私信和通知",
+      "url": "/messages",
+      "icons": [{ "src": "/brand/ouleimao-logo-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "发需求",
+      "short_name": "发布",
+      "description": "发布 AI 需求",
+      "url": "/publish",
+      "icons": [{ "src": "/brand/ouleimao-logo-192.png", "sizes": "192x192" }]
+    }
+  ]
+}

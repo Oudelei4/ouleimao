@@ -1,0 +1,397 @@
+执行 V7.5-B1：真实支付接入前置准备 + 支付通道配置自检。
+
+当前状态：
+V7.5-A 已完成支付底座。
+V7.5-A2 已修复确认报价生成待付款订单失败问题。
+现在订单状态机、待付款订单、支付页、后台资金台账、模拟付款已经具备基础。
+
+本轮目标：
+在不产生真实扣款的前提下，完成微信支付 / 支付宝接入前置准备：
+1. 支付通道抽象层
+2. 环境变量配置自检
+3. 微信/支付宝配置状态页
+4. 支付下单接口骨架
+5. 回调接口骨架
+6. 沙箱/测试模式预留
+7. 真实支付按钮继续禁用，直到配置完整
+
+本轮不接真实支付，不生成真实付款二维码，不做真实扣款，不做真实退款，不做真实分账，不做真实提现。
+
+开发前必须先列出：
+1. 本次新增什么
+2. 本次修复什么
+3. 本次不动什么
+4. 是否影响视觉规范
+5. 是否影响交易规则
+6. 是否影响后台权限
+
+一、本轮核心原则
+
+1. 不能产生真实支付。
+2. 不能生成真实支付二维码。
+3. 不能把订单改成真实 paid。
+4. 不能做真实退款。
+5. 不能做真实分账。
+6. 不能做真实提现。
+7. 不能写死任何密钥。
+8. 不能在日志里打印密钥。
+9. 不能把商户私钥返回给前端。
+10. 本轮只做支付通道准备和配置自检。
+
+二、支付通道抽象层
+
+新增支付通道抽象层：
+
+建议文件：
+artifacts/api-server/src/lib/payments/
+
+至少包含：
+
+1. types.ts
+定义：
+- PaymentChannel = wechat / alipay / mock / none
+- CreatePaymentRequest
+- CreatePaymentResult
+- PaymentNotifyResult
+- PaymentConfigStatus
+
+2. index.ts
+统一导出支付通道能力。
+
+3. mock.ts
+当前 mock 通道，仅用于内测模拟，不代表真实支付。
+
+4. wechat.ts
+微信支付占位实现：
+- 检查配置是否完整
+- createPayment 暂时返回 disabled 状态
+- notify 暂时返回通道未启用
+- 不做真实签名
+- 不生成真实二维码
+
+5. alipay.ts
+支付宝占位实现：
+- 检查配置是否完整
+- createPayment 暂时返回 disabled 状态
+- notify 暂时返回通道未启用
+- 不做真实签名
+- 不生成真实支付链接
+
+三、支付配置自检
+
+完善 /admin/payment-settings。
+
+必须显示以下配置是否存在，不显示真实值：
+
+微信支付配置：
+
+- WECHAT_PAY_MCH_ID
+- WECHAT_PAY_APP_ID
+- WECHAT_PAY_API_V3_KEY
+- WECHAT_PAY_CERT_SERIAL_NO
+- WECHAT_PAY_PRIVATE_KEY
+- WECHAT_PAY_NOTIFY_URL
+
+支付宝配置：
+
+- ALIPAY_APP_ID
+- ALIPAY_PRIVATE_KEY
+- ALIPAY_PUBLIC_KEY
+- ALIPAY_NOTIFY_URL
+- ALIPAY_RETURN_URL
+
+通用配置：
+
+- PAYMENT_MODE
+  可选值：
+  disabled
+  sandbox
+  production
+
+- PAYMENT_ENABLED
+  true / false
+
+要求：
+
+1. 只显示“已配置 / 未配置”。
+2. 不显示密钥内容。
+3. 不打印密钥。
+4. PAYMENT_ENABLED=false 时，所有真实支付按钮禁用。
+5. PAYMENT_MODE=disabled 时，所有真实支付接口返回“支付通道未启用”。
+6. 缺少任意必要配置时，后台显示“配置不完整”。
+
+四、支付页根据配置显示状态
+
+完善 /orders/:id/pay。
+
+根据支付配置显示：
+
+1. 如果 PAYMENT_ENABLED=false：
+   - 微信支付：待接入
+   - 支付宝：待接入
+   - 小额打款：待接入
+   - 按钮全部 disabled
+   - 提示：
+     “真实支付通道尚未启用，当前不可付款。”
+
+2. 如果 PAYMENT_ENABLED=true 但配置不完整：
+   - 按钮 disabled
+   - 提示：
+     “支付配置不完整，请平台管理员先完成支付配置。”
+
+3. 如果 PAYMENT_MODE=sandbox：
+   - 显示“沙箱/测试模式”
+   - 但本轮仍不生成真实二维码
+   - 按钮 disabled 或仅显示“测试通道准备中”
+
+4. 如果 PAYMENT_MODE=production：
+   - 本轮仍不允许真实扣款
+   - 按钮 disabled
+   - 提示：
+     “真实支付创建将在下一阶段启用。”
+
+五、支付下单接口骨架
+
+新增或完善接口：
+
+POST /api/payment-orders/:id/create-payment
+
+请求：
+{
+  channel: "wechat" | "alipay"
+}
+
+要求：
+
+1. requireAuth。
+2. 只有买家可以创建支付。
+3. 订单必须是 unpaid。
+4. 订单金额必须 > 0。
+5. PAYMENT_ENABLED=false 时返回：
+   {
+     ok: false,
+     code: "PAYMENT_DISABLED",
+     error: "真实支付通道尚未启用"
+   }
+
+6. 配置不完整时返回：
+   {
+     ok: false,
+     code: "PAYMENT_CONFIG_INCOMPLETE",
+     error: "支付配置不完整，请联系平台管理员"
+   }
+
+7. 本轮不返回真实二维码。
+8. 本轮不创建真实第三方支付订单。
+9. 本轮不修改 paymentStatus=paid。
+10. 写 user_activity_logs：
+payment.create_attempt
+
+六、支付回调接口骨架完善
+
+接口：
+
+POST /api/payments/wechat/notify
+POST /api/payments/alipay/notify
+
+当前逻辑：
+
+1. 如果 PAYMENT_ENABLED=false：
+返回 503：
+“支付通道未启用”
+
+2. 如果配置不完整：
+返回 503：
+“支付配置不完整”
+
+3. 如果 PAYMENT_MODE=sandbox：
+记录收到回调，但不更新订单 paid。
+
+4. 如果 PAYMENT_MODE=production：
+本轮仍不处理真实支付成功，返回：
+“真实支付回调处理尚未启用”
+
+要求：
+1. 不泄露密钥。
+2. 不打印原始敏感信息。
+3. 不把订单改成 paid。
+4. 写最小安全日志。
+5. 后续真实接入再做验签和状态更新。
+
+七、后台 finance 状态增强
+
+/admin/finance 增加支付通道状态区：
+
+显示：
+
+1. 当前支付模式：
+disabled / sandbox / production
+
+2. 真实支付是否启用：
+是 / 否
+
+3. 微信支付配置：
+完整 / 不完整
+
+4. 支付宝配置：
+完整 / 不完整
+
+5. 小额打款：
+待接入
+
+6. 分账：
+待接入
+
+7. 提现：
+待接入
+
+8. 风险提示：
+“当前未启用真实支付，所有付款均不会产生真实扣款。”
+
+八、后台 payment-orders 操作限制
+
+/admin/payment-orders 继续允许：
+
+1. 查看订单。
+2. 内测模拟付款。
+3. 标记异常。
+4. 标记退款/仲裁状态。
+
+但必须明确：
+
+1. 模拟付款是 mock。
+2. 模拟付款不能混入真实交易额。
+3. 真实支付未启用时，不显示“真实收款成功”。
+4. 不允许真实打款。
+5. 不允许真实退款。
+6. 不允许真实分账。
+
+九、订单详情页提示增强
+
+/orders/:id 页面增加提示：
+
+如果 paymentStatus=unpaid：
+
+显示：
+“该订单待付款。真实支付通道尚未启用时，无法完成在线支付。”
+
+如果 isMockPayment=true：
+
+显示：
+“该订单为内测模拟付款，不代表真实资金交易。”
+
+如果 paymentStatus=paid 但 channel=mock：
+
+显示：
+“模拟支付状态，仅用于内测流程验证。”
+
+十、环境变量样例更新
+
+更新 ENV.example。
+
+增加：
+
+PAYMENT_ENABLED=false
+PAYMENT_MODE=disabled
+
+WECHAT_PAY_MCH_ID=
+WECHAT_PAY_APP_ID=
+WECHAT_PAY_API_V3_KEY=
+WECHAT_PAY_CERT_SERIAL_NO=
+WECHAT_PAY_PRIVATE_KEY=
+WECHAT_PAY_NOTIFY_URL=
+
+ALIPAY_APP_ID=
+ALIPAY_PRIVATE_KEY=
+ALIPAY_PUBLIC_KEY=
+ALIPAY_NOTIFY_URL=
+ALIPAY_RETURN_URL=
+
+要求：
+1. 不填真实值。
+2. 写注释说明不要提交真实密钥。
+3. 说明生产环境必须通过平台 Secrets 配置。
+
+十一、文档更新
+
+新增或完善：
+
+docs/PAYMENT_SETUP.md
+
+内容包括：
+
+1. 当前支付状态：未启用真实支付。
+2. 接入微信支付需要准备哪些配置。
+3. 接入支付宝需要准备哪些配置。
+4. 如何在 Replit Secrets / 服务器环境变量中配置。
+5. 为什么不能把密钥写进代码。
+6. 回调地址规划：
+   /api/payments/wechat/notify
+   /api/payments/alipay/notify
+7. 当前 V7.5-B1 只完成支付接入前置准备。
+8. 真实下单 / 验签 / 回调改 paid 放到后续阶段。
+
+十二、本轮禁止事项
+
+1. 不接真实微信支付。
+2. 不接真实支付宝。
+3. 不生成真实二维码。
+4. 不生成真实支付链接。
+5. 不做真实扣款。
+6. 不做真实退款。
+7. 不做真实打款。
+8. 不做提现。
+9. 不做分账。
+10. 不把 paymentStatus 改成真实 paid。
+11. 不删除 conversations。
+12. 不删除 messages。
+13. 不删除交付记录。
+14. 不删除上传素材。
+15. 不自动清空 user_sessions。
+16. 不改首页第一屏。
+17. 不改主视觉。
+18. 不做 App。
+19. 不做小程序。
+20. 不迁移服务器。
+21. 不连接 GitHub。
+22. 不伪造成交数据。
+
+十三、真实验收要求
+
+必须验证：
+
+1. /admin/payment-settings 能显示支付配置状态。
+2. 不显示任何密钥值。
+3. PAYMENT_ENABLED=false 时，/orders/:id/pay 所有按钮 disabled。
+4. POST /api/payment-orders/:id/create-payment 返回 PAYMENT_DISABLED。
+5. notify 接口返回支付通道未启用。
+6. /admin/finance 能显示支付模式 disabled。
+7. ENV.example 已更新。
+8. docs/PAYMENT_SETUP.md 已生成。
+9. 不产生真实二维码。
+10. 不改变订单为 paid。
+11. 不产生真实支付记录。
+12. typecheck/build 通过。
+
+十四、完成后中文报告
+
+请按下面格式回复：
+
+1. 支付通道抽象层是否完成。
+2. 微信支付配置自检是否完成。
+3. 支付宝配置自检是否完成。
+4. /admin/payment-settings 是否显示配置状态。
+5. 是否隐藏密钥值。
+6. /orders/:id/pay 是否根据 PAYMENT_ENABLED 禁用按钮。
+7. create-payment 接口是否完成。
+8. PAYMENT_ENABLED=false 时返回什么。
+9. 微信/支付宝 notify 接口是否仍然不处理真实支付。
+10. /admin/finance 是否显示支付模式和配置状态。
+11. ENV.example 是否更新。
+12. PAYMENT_SETUP.md 是否完成。
+13. 是否没有生成真实二维码。
+14. 是否没有真实扣款/退款/打款/分账。
+15. 是否没有把订单改成真实 paid。
+16. 是否没有删除 conversations/messages/交付记录/上传素材。
+17. typecheck/build 是否通过。
+18. 下一阶段接真实支付还缺什么。

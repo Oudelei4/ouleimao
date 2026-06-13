@@ -1,0 +1,167 @@
+执行 V7.8-A：正式域名 / 阿里云部署 / 支付回调切换准备清单。
+
+V7.7-G 全链路回归通过，接下来进入正式上线准备阶段。
+本轮只做部署准备检查和迁移清单，不改交易规则，不接微信，不做退款/提现/分账。
+
+开发前先列 6 点：
+1. 本次新增什么。
+2. 本次修复什么。
+3. 本次不动什么。
+4. 是否影响视觉规范。
+5. 是否影响交易规则。
+6. 是否影响后台权限。
+
+本次新增：
+1. 阿里云部署检查清单。
+2. 正式域名切换检查清单。
+3. 支付宝回调域名切换清单。
+4. 环境变量迁移清单。
+5. 数据库迁移检查清单。
+6. Replit → 阿里云上线步骤文档。
+7. 回滚方案。
+
+本次修复：
+1. 检查是否有写死 Replit 域名。
+2. 检查是否有写死 localhost。
+3. 检查支付回调是否全部走环境变量。
+4. 检查 PWA start_url / scope 是否适配正式域。
+5. 检查 SMTP 是否走环境变量。
+6. 检查 payment_attempts 建表 SQL 是否在部署文档里。
+
+本次不动：
+1. 不接微信支付。
+2. 不做退款自动打款。
+3. 不做提现。
+4. 不做分账。
+5. 不做自动结算。
+6. 不改首页主视觉。
+7. 不改品牌名。
+8. 不改交易规则。
+9. 不删除真实数据。
+10. 不删除 conversations/messages/user_sessions。
+11. 不修改支付宝密钥。
+12. 不修改生产数据库。
+
+视觉规范：
+不影响。
+
+交易规则：
+不影响。
+
+后台权限：
+不影响。
+
+一、必须检查的环境变量
+
+列出并确认这些变量是否全部来自 env，不允许写死：
+
+PUBLIC_BASE_URL
+PAYMENT_ENABLED
+PAYMENT_MODE
+
+ALIPAY_APP_ID
+ALIPAY_PRIVATE_KEY
+ALIPAY_PUBLIC_KEY
+ALIPAY_GATEWAY
+ALIPAY_NOTIFY_URL
+ALIPAY_RETURN_URL
+
+WECHAT_PAY_MCH_ID
+WECHAT_PAY_APP_ID
+WECHAT_PAY_API_V3_KEY
+WECHAT_PAY_CERT_SERIAL_NO
+WECHAT_PAY_PRIVATE_KEY
+WECHAT_PAY_NOTIFY_URL
+
+SMTP_HOST
+SMTP_PORT
+SMTP_USER
+SMTP_PASS
+SMTP_FROM
+
+DATABASE_URL
+SESSION_SECRET
+MEDIA_AUTO_APPROVE
+
+二、域名切换规则
+
+当前 Replit 临时域名后续要替换为正式域名：
+
+https://ouleimao.top
+
+需要确认：
+
+1. 代码里不能硬编码 Replit 域名。
+2. 支付宝 notify_url 改为：
+   https://ouleimao.top/api/payments/alipay/notify
+3. 支付宝 return_url 改为：
+   https://ouleimao.top/orders/pay-result
+4. 微信 notify_url 后续改为：
+   https://ouleimao.top/api/payments/wechat/notify
+5. PWA manifest start_url 和 scope 适配正式域。
+6. 邮件里的查看详情链接使用 PUBLIC_BASE_URL。
+7. 通知里的链接使用前端路由，不写死域名。
+
+三、数据库迁移检查
+
+必须检查部署文档或迁移 SQL 包含：
+
+1. users 邮箱验证字段。
+2. email_verification_codes 表。
+3. payment_attempts 表。
+4. payment_attempts out_trade_no 唯一索引。
+5. order_intents cancel_reason / cancel_requested_at / cancel_requested_by。
+6. circle_comments parent_id / reply_to_user_id。
+7. clarification_replies 表。
+8. uploads_media moderationStatus / review 字段。
+9. 其他 V7.6-V7.7 增量字段。
+
+四、阿里云服务器检查
+
+生成部署清单：
+
+1. Node 版本要求。
+2. pnpm 版本要求。
+3. 端口规划。
+4. Nginx 反代配置。
+5. HTTPS 证书配置。
+6. 宝塔安全组端口。
+7. PM2 或 systemd 进程守护。
+8. 日志路径。
+9. 数据库连接。
+10. 上传文件存储目录。
+11. 备份策略。
+
+五、支付上线前检查
+
+支付宝正式上线前必须确认：
+
+1. PAYMENT_ENABLED=true
+2. PAYMENT_MODE=production
+3. ALIPAY_NOTIFY_URL 是 ouleimao.top
+4. ALIPAY_RETURN_URL 是 ouleimao.top
+5. 支付宝开放平台里的回调地址也同步正式域名
+6. 1 元真实支付重新跑一遍
+7. notify 命中
+8. payment_attempt paid
+9. payment_order paid
+10. 用户侧显示正确
+11. 不能重复付款
+
+六、完成报告必须回答：
+
+1. 是否还有写死 Replit 域名。
+2. 是否还有写死 localhost。
+3. 支付回调是否全部走 env。
+4. PUBLIC_BASE_URL 是否存在。
+5. 邮件链接是否走 PUBLIC_BASE_URL。
+6. PWA 是否适配正式域。
+7. payment_attempts 迁移 SQL 是否存在。
+8. 数据库增量迁移清单是否完整。
+9. 阿里云部署步骤是否写入文档。
+10. 支付切换正式域名步骤是否写入文档。
+11. 回滚方案是否写入文档。
+12. 是否没有改交易逻辑。
+13. 是否没有改支付代码。
+14. 是否没有删除真实数据。
+15. typecheck 是否通过。

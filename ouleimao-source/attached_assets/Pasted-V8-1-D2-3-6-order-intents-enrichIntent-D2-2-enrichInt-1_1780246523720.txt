@@ -1,0 +1,83 @@
+V8.1-D2.3 小修前 6 点声明：
+
+新增：无新业务功能，只补齐 order_intents enrichIntent 的保证金相关返回字段。
+修复：D2.2 验收发现 enrichIntent 顶层缺 providerDepositId 和 buyerPaymentDeadlineAt，虽然当前前台可通过 providerDeposit.id 和 providerDeposit.payDeadlineAt 展示，但进入 D3 真实保证金支付前必须补齐接口字段。
+不动：支付宝/微信签名、notify、payment_attempts、payment_orders、settlement、provider_deposits 状态机、真实保证金支付、退款、赔付、后台仲裁、首页。
+视觉规范：不影响。
+交易规则：不影响。
+后台权限：不影响。
+
+本轮目标：
+只修复 API 返回字段，不改 DB，不改 migration，不新增接口，不更新保证金状态。
+
+一、修复 enrichIntent 返回字段
+
+请定位 order_intents 的 enrichIntent 函数或对应返回 order_intent 详情/列表的组装逻辑。
+
+当前 D2.2 验收发现：
+1. DB 中 order_intents.provider_deposit_id 有值，但 API 顶层 providerDepositId 返回 None。
+2. DB 中 order_intents.buyer_payment_deadline_at 有值，但 API 顶层 buyerPaymentDeadlineAt 返回 None。
+3. providerDeposit 嵌套对象可正常返回，因此前台当前暂不受影响，但接口结构不完整。
+
+请补齐顶层字段：
+
+providerDepositId
+buyerPaymentDeadlineAt
+
+要求：
+1. providerDepositId 来源于 order_intents.provider_deposit_id。
+2. buyerPaymentDeadlineAt 来源于 order_intents.buyer_payment_deadline_at。
+3. 字段命名风格必须和当前 API 返回风格一致。如果当前使用 camelCase，则返回 providerDepositId / buyerPaymentDeadlineAt。
+4. 不要删除或改动现有 providerDeposit 嵌套对象。
+5. 不要改变 providerDepositStatus / providerDepositDeadlineAt 的现有返回。
+6. 不要改变 order_intents DB schema。
+7. 不要改前端，除非前端已有类型定义需要补字段。
+8. 如果 TypeScript 类型需要同步补充，只补类型，不改 UI。
+
+二、兼容性要求
+
+修复后 API 应同时返回：
+
+providerDepositId: number | null
+providerDepositStatus: "none" | "pending" | "held" | "expired" | "released" | "forfeited"
+providerDepositDeadlineAt: string | null
+buyerPaymentDeadlineAt: string | null
+providerDeposit: {
+  id,
+  status,
+  amountCents,
+  payDeadlineAt,
+  expiredAt,
+  expireReason
+} | null
+
+注意：
+如果不带保证金任务：
+providerDepositId = null
+providerDepositStatus = "none"
+providerDepositDeadlineAt = null
+buyerPaymentDeadlineAt 可以按现有逻辑返回 null 或订单款截止时间，保持当前状态即可。
+providerDeposit = null
+
+如果带保证金任务：
+providerDepositId 非空
+providerDepositStatus = "pending"
+providerDepositDeadlineAt 非空
+buyerPaymentDeadlineAt 非空
+providerDeposit 非空
+
+三、验收要求
+
+1. 用 D2.2 类似流程或现有测试数据验证带保证金 order_intent。
+2. API 返回 providerDepositId 顶层字段，且等于 providerDeposit.id。
+3. API 返回 buyerPaymentDeadlineAt 顶层字段，且等于 DB order_intents.buyer_payment_deadline_at。
+4. providerDeposit 嵌套对象仍正常返回。
+5. 无保证金 order_intent 返回 providerDepositId=null、providerDeposit=null。
+6. typecheck 0 错。
+7. 不改支付、notify、payment_orders、payment_attempts、settlements。
+8. 不新增真实保证金支付接口。
+9. 输出报告说明：
+   - 修改了哪些文件
+   - enrichIntent 补了哪些字段
+   - 带保证金/无保证金 API 返回验证结果
+   - typecheck 结果

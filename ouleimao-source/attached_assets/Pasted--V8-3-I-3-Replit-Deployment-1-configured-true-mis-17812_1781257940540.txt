@@ -1,0 +1,125 @@
+执行“V8.3-I.3：Replit Deployment 构建链路修复”。
+
+当前已确认：
+
+1. 开发环境微信配置正常：
+
+   * configured=true
+   * missingCount=0
+   * enabled=false
+   * notifyUrlHttpsOk=true
+2. 开发环境以下接口正常存在：
+
+   * GET /api/payment/channel-status
+   * POST /api/payments/wechat/notify
+3. 线上 Deployment 的两个接口仍返回 404。
+4. 线上正在运行陈旧的 dist/index.mjs，该构建早于当前微信支付路由。
+5. 当前问题是 Deployment 构建/启动产物未更新，不是支付代码、Secrets 或路由源码问题。
+
+本轮允许对构建脚本和 Replit Deployment 配置做最小必要修改，但不得修改支付业务逻辑、订单状态机、数据库 schema、Secrets 或环境变量。
+
+一、先只读定位
+
+检查并报告：
+
+* 根目录 package.json
+* artifacts/api-server/package.json
+* pnpm-workspace.yaml
+* .replit
+* artifact.toml
+* Replit Deployment 当前 build command
+* Replit Deployment 当前 run/start command
+* dist/index.mjs 的实际生成命令
+* 当前 Deployment 最终启动的是哪个文件
+* 为什么点击 Publish 后没有重新生成包含最新路由的 API bundle
+* 当前 build 是否跳过 api-server
+* 是否存在错误使用旧缓存或旧 dist 目录的情况
+
+二、最小修复目标
+
+必须保证每次 Deployment 发布时执行：
+
+1. 清理旧的 API 构建产物。
+2. 从当前 artifacts/api-server/src 源码重新构建 API。
+3. 生成 Deployment 实际启动使用的产物。
+4. Deployment 启动命令运行刚刚生成的新产物。
+5. 构建失败时发布必须失败，不允许继续运行旧 bundle。
+
+不得通过手工复制旧文件或修改支付路由来掩盖问题。
+
+三、构建后静态验证
+
+在重新发布前，必须验证新生成的生产 bundle 确实包含并注册：
+
+* /api/payment/channel-status
+* /api/payments/wechat/notify
+* /api/payment-orders/:id/create-payment
+* /api/payment-orders/:id/sync-wechat
+
+可通过检查 bundle 字符串、导入关系或本地生产模式启动后请求接口验证。
+
+不得只说“源码中存在”，必须验证 Deployment 将要启动的最终产物中存在。
+
+四、本地生产产物验证
+
+使用与 Deployment 相同的启动命令启动新构建产物，并检查：
+
+1. GET /api/healthz 不返回 404。
+2. GET /api/payment/channel-status 正常返回渠道状态。
+3. POST /api/payments/wechat/notify 使用空请求时进入验签流程，返回 401 或其他安全错误，而不是 404。
+4. 微信仍保持 enabled=false。
+5. 支付宝仍保持 enabled=false。
+6. 不创建真实二维码，不进行真实付款。
+
+五、重新发布
+
+完成构建链路修复和本地产物验证后，重新 Publish 当前代码。
+
+发布完成后测试：
+
+GET https://ai-task-plaza.replit.app/api/healthz
+
+GET https://ai-task-plaza.replit.app/api/payment/channel-status
+
+POST https://ai-task-plaza.replit.app/api/payments/wechat/notify
+
+预期：
+
+* healthz：200
+* channel-status：不再 404
+* 微信 configured=true、missingCount=0、enabled=false
+* notify：进入验签闸门并返回 401 或其他安全失败，不再 404
+* HTTPS 无证书错误、无超时
+
+六、安全限制
+
+本轮不得：
+
+* 修改任何微信或支付宝支付业务逻辑
+* 修改 markWechatOrderPaid
+* 修改订单状态机
+* 修改数据库
+* 修改 Secrets 或显示 Secret 值
+* 打开 WECHAT_PAY_ENABLED
+* 创建真实微信支付订单
+* 进行真实扫码付款
+* 推进阿里云部署
+* 开发 JSAPI、H5、退款、分账或转账
+
+七、最终报告
+
+输出：
+
+A. 陈旧构建产生的准确原因
+B. 原 Deployment build command 和 start command
+C. 修复后的 build command 和 start command
+D. 修改文件列表
+E. 新 bundle 是否包含四条支付路由
+F. 本地生产产物验证结果
+G. 线上重新发布结果
+H. 三个线上接口的 HTTP 状态
+I. 微信 configured、missingCount、enabled 状态
+J. 是否全程保持 WECHAT_PAY_ENABLED=false
+K. 是否触碰支付业务、数据库或 Secrets
+
+如果无法自动执行 Publish，请先完成构建链路修复和本地生产产物验证，再明确告诉我需要手动点击哪个发布按钮。

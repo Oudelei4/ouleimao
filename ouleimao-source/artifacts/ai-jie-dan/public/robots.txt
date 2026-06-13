@@ -1,0 +1,24 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /my/
+Disallow: /messages/
+Disallow: /orders/
+Disallow: /notifications
+Disallow: /report
+Disallow: /feedback
+Disallow: /qa/
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+Sitemap: https://ouleimao.top/sitemap.xml

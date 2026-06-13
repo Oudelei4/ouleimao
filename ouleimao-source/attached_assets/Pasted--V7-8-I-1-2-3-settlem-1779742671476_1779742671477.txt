@@ -1,0 +1,193 @@
+下一步做 V7.8-I：服务方收款账户绑定 + 结算生成链路验证。
+
+本次新增什么：
+
+1. 服务方收款账户绑定页面。
+2. 服务方结算记录页面。
+3. 订单完成后自动生成 settlement 结算记录。
+4. 后台结算记录与服务方前台结算记录打通。
+5. 结算金额真实计算：订单金额、平台服务费、服务方应得金额。
+
+本次修复什么：
+
+1. 服务方目前无法绑定收款账户的问题。
+2. 订单完成后服务方看不到应结算金额的问题。
+3. settlement 目前主要是后台结构，还缺前台服务方感知的问题。
+4. 结算链路缺少真实订单完成后的自动生成验证。
+
+本次不动什么：
+
+1. 不改支付签名。
+2. 不改支付宝 notify 验签。
+3. 不改微信支付回调。
+4. 不改 payment_attempts 幂等逻辑。
+5. 不改订单主状态机。
+6. 不接真实自动打款。
+7. 不改前台视觉规范。
+8. 不改主色 #1677FF。
+9. 不改交易橙色 #FF7A00。
+10. 不做黑金、暗色、赛博、紫色渐变。
+
+是否影响视觉规范：
+不影响。继续白色/浅灰交易平台风。
+
+是否影响交易规则：
+只补齐订单完成后的结算记录生成，不改变原有支付、交付、确认完成主流程。
+
+是否影响后台权限：
+不影响。后台接口继续 requireAdmin，普通用户只能查看和管理自己的收款账户与结算记录。
+
+一、服务方收款账户绑定
+
+新增前台页面：
+/my/payout-account
+
+入口放在“我的”页面：
+我的收款账户 / 结算账户
+
+字段：
+
+* payoutType：alipay / wechat
+* account：支付宝账号或微信收款账号
+* realName：真实姓名
+* phone：手机号
+* status：unbound / pending / verified / abnormal
+
+规则：
+
+1. 普通用户只能查看和修改自己的收款账户。
+2. 新提交后状态为 pending。
+3. 已 verified 后再次修改，状态重新变 pending。
+4. 后台管理员可以核验为 verified 或 abnormal。
+5. 不要在前台承诺自动到账。
+6. 不要写托管中、秒到账、自动到账。
+
+二、服务方结算记录页面
+
+新增前台页面：
+/my/settlements
+
+入口放在“我的”页面：
+我的结算 / 收入记录
+
+显示：
+
+* 订单号
+* 买家
+* 订单金额
+* 平台服务费
+* 应结金额
+* 结算状态
+* 预计可结算时间
+* 失败原因，如有
+* 创建时间
+* 更新时间
+
+状态文案：
+not_ready：暂未达到结算条件
+pending：待结算
+processing：结算处理中
+paid：已结算
+failed：结算失败
+held：暂缓结算
+cancelled：已取消
+
+注意：
+paid 只能代表真实打款成功。
+没有真实第三方打款成功前，不能标记 paid。
+
+三、订单完成后自动生成 settlement
+
+当订单满足：
+
+* paymentStatus = paid
+* escrowStatus = released
+* releasedAt 存在
+* 无退款
+* 无纠纷
+* 服务方存在
+
+系统自动生成 settlement。
+
+计算：
+
+* grossAmount = 订单金额
+* platformFee = 按后台 platformFeeRate 真实计算
+* payoutAmount = grossAmount - platformFee
+* scheduledAt = releasedAt + settleWaitDays
+
+状态：
+
+1. 如果服务方没有 verified 收款账户：status = not_ready，reason = 收款账户未验证。
+2. 如果服务方已 verified，但还没过结算等待期：status = not_ready，reason = 未到结算时间。
+3. 如果服务方已 verified 且已过等待期：status = pending。
+4. autoSettleEnabled=false 时，不允许自动打款。
+5. 没有真实第三方打款成功前，status 不能变 paid。
+
+幂等要求：
+同一个 orderId 只能生成一条 settlement。
+重复触发不能重复生成结算单。
+
+四、后台结算管理补强
+
+后台 settlement 详情页显示：
+
+* 买家
+* 服务方
+* 服务方收款账户
+* 订单金额
+* 平台服务费
+* 应结金额
+* releasedAt
+* scheduledAt
+* 状态
+* 失败原因
+* 操作日志
+
+后台管理员操作：
+
+* 标记暂缓 held
+* 标记失败 failed
+* 取消 cancelled
+* 重新检查结算条件
+* 核验收款账户 verified / abnormal
+
+禁止：
+没有真实打款接口成功返回，后台不能手动把 settlement 改成 paid。
+
+所有操作必须写 audit_logs。
+
+五、测试路径
+
+必须跑一个完整测试：
+
+1. 创建或使用一个已付款订单。
+2. 服务方交付。
+3. 买家确认完成，订单 escrowStatus 变 released，releasedAt 写入。
+4. 系统生成 settlement。
+5. 服务方进入 /my/settlements 能看到记录。
+6. 后台 /admin/settlements 能看到同一条记录。
+7. 平台服务费和应结金额计算正确。
+8. 未验证收款账户时状态为 not_ready。
+9. 收款账户 verified 后，重新检查可进入 pending。
+10. 没有真实打款时不能出现 paid。
+
+六、验收要求
+
+完成后必须回复：
+
+1. 改了哪些文件。
+2. 新增了哪些前台页面。
+3. 收款账户是否能保存、修改、重新进入 pending。
+4. 后台是否能核验收款账户。
+5. 订单 released 后是否自动生成 settlement。
+6. 同一 orderId 是否防重复生成 settlement。
+7. platformFeeRate 是否真实参与计算。
+8. settleWaitDays 是否基于 releasedAt。
+9. 服务方是否能在 /my/settlements 看到结算记录。
+10. 后台是否能看到同一条 settlement。
+11. 没有真实打款时 settlement 是否不会变 paid。
+12. 是否改动支付签名/notify/payment_attempts，必须回答没有。
+13. typecheck 是否通过。
+14. 前端 build 是否通过。
+15. 后端 build 是否通过。

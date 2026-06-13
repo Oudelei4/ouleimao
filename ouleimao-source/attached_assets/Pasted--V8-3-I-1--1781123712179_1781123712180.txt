@@ -1,0 +1,140 @@
+执行“欧雷猫 V8.3-I.1：微信支付回调身份最小加固”。
+
+这是首次真实微信支付前的最小必要安全修改。本轮不得部署生产环境，不得填写任何微信真实密钥，不得进行真实付款。
+
+一、修改范围
+
+只允许修改微信支付配置读取、微信支付回调验签和回调身份校验相关代码，以及必要的类型、状态报告和项目文档。
+
+不得修改：
+
+* 数据库 schema
+* markWechatOrderPaid 的 CAS 幂等逻辑
+* 订单状态机
+* 金额计算
+* 支付宝代码及支付宝回调
+* 后台权限
+* 退款、分账、结算
+* 前端支付流程和页面视觉
+* Native 下单业务流程
+
+二、增加微信支付公钥 ID
+
+新增并实际读取：
+
+WECHAT_PAY_PUBLIC_KEY_ID
+
+要求：
+
+1. 将其加入微信支付公钥模式的必填配置。
+2. 未配置时，微信渠道 configured 必须为 false。
+3. channel-status 中应能反映该项缺失，但不得返回变量值。
+4. 不得把 WECHAT_PAY_CERT_SERIAL_NO 当作微信支付公钥 ID。
+5. WECHAT_PAY_CERT_SERIAL_NO 继续只用于商户请求签名 Authorization 中的 serial_no。
+6. WECHAT_PAY_PUBLIC_KEY_ID 只用于识别微信返回签名所使用的微信支付公钥。
+
+当前开发环境不要填入这个变量的真实值。
+
+这样即使以后误填 APP_ID 和 PUBLIC_KEY，只要公钥 ID 尚未配置，开发环境也不会意外进入真实支付就绪状态。
+
+三、严格校验 Wechatpay-Serial
+
+微信异步通知必须读取请求头：
+
+Wechatpay-Serial
+
+要求：
+
+1. 该请求头缺失时，拒绝回调，不进入解密和订单付款逻辑。
+2. 使用微信支付公钥模式时，要求：
+   Wechatpay-Serial === WECHAT_PAY_PUBLIC_KEY_ID
+3. 不一致时返回明确失败状态，不调用 markWechatOrderPaid。
+4. 只有 Serial 匹配后，才使用配置的 WECHAT_PAY_PUBLIC_KEY 验签。
+5. 不得在日志中输出完整公钥、签名或密钥。
+6. 可以记录经过脱敏的 Serial 或错误类型，方便生产排查。
+
+当前系统是单微信支付公钥模式，本轮不实现多公钥映射、平台证书下载或自动轮换。
+
+四、严格校验回调商户身份
+
+回调解密成功后，在查找和标记订单前，严格校验：
+
+1. decrypted.appid 必须存在。
+2. decrypted.appid 必须严格等于本地 getWechatAppId() 的结果。
+3. decrypted.mchid 必须存在。
+4. decrypted.mchid 必须严格等于 WECHAT_PAY_MCH_ID。
+5. out_trade_no 必须存在。
+6. amount.total 必须存在且为合法整数。
+7. 任一项缺失或不一致，立即拒绝，不调用 markWechatOrderPaid。
+
+不得继续采用“本地和回调双方都有 appid 时才比较”的宽松逻辑。
+
+五、保持现有核心逻辑
+
+必须继续保持：
+
+* 使用原始请求体构造验签串
+* Timestamp、Nonce、Signature 必填检查
+* RSA-SHA256 验签
+* APIv3 AES-256-GCM 解密
+* event_type === TRANSACTION.SUCCESS
+* trade_state === SUCCESS
+* 数据库订单金额按分校验
+* 回调与主动查单共用 markWechatOrderPaid
+* CAS 防重复入账
+* 已付款订单幂等返回
+* 支付成功通知、邮件、审计只执行一次
+
+六、错误应答
+
+确认不同失败场景不会返回成功 ACK：
+
+* 缺少 Wechatpay-Serial
+* Serial 与公钥 ID 不一致
+* 签名失败
+* 解密失败
+* appid 不一致
+* mchid 不一致
+* out_trade_no 缺失
+* 金额不一致
+
+成功处理或确定为已幂等处理的通知，继续返回微信要求的成功状态。
+
+七、验证
+
+完成后执行：
+
+* ai-jie-dan typecheck
+* api-server typecheck
+* lib typecheck
+* 支付相关现有验证脚本
+* architect code review
+
+至少增加或执行针对以下场景的定向验证，不要求引入新测试框架：
+
+1. 缺少 Wechatpay-Serial → 拒绝。
+2. Serial 不一致 → 拒绝。
+3. Serial 一致但签名错误 → 拒绝。
+4. appid 不一致 → 拒绝。
+5. mchid 不一致 → 拒绝。
+6. 金额不一致 → 不标记付款。
+7. 全部正确 → 只能调用一次 markWechatOrderPaid。
+8. 同一通知重复到达 → 不重复发送通知、邮件和审计。
+9. notify 与 sync-wechat 并发成功 → 仍只有一个 CAS 更新成功。
+
+八、最终报告
+
+输出：
+
+A. 修改文件列表
+B. WECHAT_PAY_PUBLIC_KEY_ID 如何参与 configured 判定
+C. Wechatpay-Serial 的读取与校验位置
+D. appid 与 mchid 的严格校验位置
+E. 所有失败路径是否都会阻止 markWechatOrderPaid
+F. 是否触碰订单状态机、数据库或支付宝
+G. typecheck 与验证结果
+H. architect 评审结果
+I. 修改后开发环境还缺哪些微信变量
+J. 首次真实支付前仍缺哪些生产部署条件
+
+不得显示任何环境变量真实值、私钥、公钥全文、APIv3 密钥、签名值或完整回调报文。

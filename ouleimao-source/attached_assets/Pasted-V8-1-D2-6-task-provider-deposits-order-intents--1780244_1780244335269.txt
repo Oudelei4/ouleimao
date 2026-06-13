@@ -1,0 +1,303 @@
+V8.1-D2 开发前 6 点声明：
+
+新增：买家选中服务方方案后，如任务要求服务方履约保证金，则自动生成 task 类型 provider_deposits 记录；order_intents 记录保证金状态和 24 小时缴纳截止时间；订单意向详情/私聊订单卡/我的保证金记录展示“待缴保证金”状态和倒计时。
+修复：D1 只展示保证金要求，但选中方案后没有生成保证金记录、没有服务方待缴状态、没有倒计时的问题。
+不动：支付宝/微信支付签名、notify、payment_attempts、payment_orders、settlement、真实保证金支付、退款、赔付、后台仲裁、首页主视觉。
+视觉规范：轻微影响，仅订单意向详情、私聊 LiveOrderCard、/my/deposits 展示保证金状态，保持白底浅灰卡片风格，橙色只作重点提示。
+交易规则：中度影响，只新增“选中后保证金待缴状态”，不发生真实资金流动。
+后台权限：不影响，不新增后台权限。
+
+本轮目标：
+只做 D2：选中方案后生成 provider_deposits 记录 + order_intents 记录保证金待缴状态 + 前台展示 24 小时倒计时。
+本轮严禁接入真实保证金支付，不新增支付宝/微信保证金支付接口，不新增 deposit_payment_attempts，不新增 deposit notify，不做退款，不做赔付。
+
+一、先定位真实代码
+
+请先并发读取并确认以下文件/表/路由：
+
+1. provider_deposits schema 定义
+2. order_intents schema 定义
+3. applications select 选中方案接口
+4. order_intents 前后台 API
+5. 私聊 LiveOrderCard 所在文件
+6. /my/deposits 页面和 GET /api/my/deposits
+7. 通知工具 notifyWithEmail / createNotification
+8. audit_logs / logAdminAction 或 user_activity_logs 写法
+
+必须先确认真实字段名，不要猜字段名。
+
+二、DB migration：给 provider_deposits 和 order_intents 补最小字段
+
+新增 migration，必须幂等：
+
+provider_deposits 新增字段：
+- application_id integer nullable references applications(id)
+- order_intent_id integer nullable references order_intents(id)
+- payment_order_id integer nullable references payment_orders(id)
+- pay_deadline_at timestamptz nullable
+- expired_at timestamptz nullable
+- expire_reason text nullable
+
+order_intents 新增字段：
+- provider_deposit_id integer nullable references provider_deposits(id)
+- provider_deposit_status text not null default 'none'
+- provider_deposit_deadline_at timestamptz nullable
+- buyer_payment_deadline_at timestamptz nullable
+
+provider_deposit_status 允许值先按字符串处理：
+- none：该订单意向不要求保证金
+- pending：服务方待缴保证金
+- held：保证金已缴纳/已锁定（本轮不会真实进入，仅预留）
+- expired：服务方超时未缴
+- released：已退还（后续）
+- forfeited：已扣除/赔付（后续）
+
+注意：
+1. 本轮不新增 deposit_payment_attempts。
+2. 本轮不新增 out_trade_no / trade_no / channel。
+3. 本轮不扩展 provider_deposits.status 枚举到复杂赔付状态，保持最小可用。
+4. migration 执行后必须验证字段存在。
+
+三、选中方案接口修改
+
+在买家选中服务方方案、创建 order_intents 后增加逻辑。
+
+触发条件：
+- task.needDeposit === true
+- task.depositAmount > 0
+
+如果任务不要求保证金：
+- order_intents.providerDepositStatus = 'none'
+- 不创建 provider_deposits
+
+如果任务要求保证金：
+1. 创建 provider_deposits 记录：
+   - userId = 被选中的服务方 userId / applicantId
+   - taskId = 当前 taskId
+   - applicationId = 当前 applicationId
+   - orderIntentId = 新创建的 orderIntent.id
+   - paymentOrderId = null
+   - depositType = 'task'
+   - amountCents = task.depositAmount
+   - status = 'not_paid'
+   - payDeadlineAt = now + 24 hours
+   - note = '订单级服务方履约保证金，等待服务方缴纳'
+2. 更新刚创建的 order_intents：
+   - providerDepositId = provider_deposit.id
+   - providerDepositStatus = 'pending'
+   - providerDepositDeadlineAt = now + 24 hours
+   - buyerPaymentDeadlineAt = now + 24 hours，若当前已有买家付款截止字段或逻辑，请复用并保持一致
+3. 写 user_activity_logs 或 audit_logs：
+   - action = deposit.created 或 order_intent.provider_deposit_created
+   - 记录 taskId / applicationId / orderIntentId / depositId / amountCents / deadline
+4. 给服务方发送站内通知：
+   标题：你被选中，请按时缴纳履约保证金
+   内容：该需求要求服务方履约保证金 ¥X，请在 24 小时内完成缴纳。当前阶段仅生成待缴记录，真实支付入口将在后续版本开放。
+   link：指向 order_intent detail 或 /my/deposits
+5. 给买家发送站内通知：
+   标题：已生成服务方履约保证金待缴记录
+   内容：服务方需在 24 小时内缴纳履约保证金 ¥X。建议继续关注订单意向状态，并按时完成订单款支付。
+   link：指向 order_intent detail
+
+本轮不要生成支付链接。
+本轮不要把 provider_deposits.status 改成 held。
+本轮不要触碰 payment_orders 和 payment_attempts。
+
+四、订单意向 API 返回保证金字段
+
+修改订单意向详情 API / 列表 API / 私聊 LiveOrderCard 使用的接口，返回：
+
+providerDeposit: {
+  id,
+  status,
+  amountCents,
+  payDeadlineAt,
+  expiredAt,
+  expireReason
+}
+
+或直接返回：
+- providerDepositId
+- providerDepositStatus
+- providerDepositAmountCents
+- providerDepositDeadlineAt
+
+请根据现有接口风格选择一种，但前端必须可展示。
+
+需要展示的信息：
+- 是否要求保证金
+- 金额 ¥X
+- 状态：待缴纳 / 已超时 / 已缴纳预留
+- 截止时间
+- 倒计时
+
+五、订单意向详情页展示
+
+在 order_intents detail 页面增加卡片：
+
+标题：
+服务方履约保证金
+
+如果 providerDepositStatus='none'：
+可不显示。
+
+如果 providerDepositStatus='pending'：
+显示：
+- 需缴纳金额：¥X
+- 状态：待服务方缴纳
+- 截止时间：YYYY-MM-DD HH:mm
+- 倒计时：剩余 X小时X分
+- 说明：服务方需在规定时间内完成缴纳。本轮仅展示待缴状态，真实支付入口将在后续版本开放。
+
+服务方视角：
+显示一个 disabled 按钮：
+“缴纳保证金（后续开放）”
+按钮下说明：
+“当前版本仅生成待缴记录，暂不发起真实支付。”
+
+买家视角：
+显示说明：
+“服务方需在规定时间内缴纳保证金。若超时未缴，后续版本将支持订单意向失效和申诉处理。”
+
+如果已超时：
+显示：
+- 状态：已超时未缴
+- 原因：服务方未在 24 小时内缴纳履约保证金
+- 提示：后续版本将支持自动失效与申诉处理
+
+注意：
+本轮不做自动失效，只展示状态和预留能力；如果实现按需过期检查很小且安全，可以做，但必须谨慎，不要影响现有订单意向状态。
+
+六、私聊 LiveOrderCard 展示
+
+如果当前私聊订单卡能拿到 order_intent/providerDeposit 信息，则新增一行：
+
+服务方履约保证金：¥X · 待缴纳 · 剩余 X小时
+
+如果超时：
+服务方履约保证金：¥X · 已超时未缴
+
+注意：
+1. 不要新增大面积颜色。
+2. 不要影响原有买家付款倒计时。
+3. 不要把保证金倒计时和买家付款倒计时混在一起。
+4. 要清楚区分：
+   - 买家订单款
+   - 服务方履约保证金
+
+七、/my/deposits 页面展示 task 保证金记录
+
+GET /api/my/deposits 已存在。
+请补充返回新字段：
+- applicationId
+- orderIntentId
+- paymentOrderId
+- payDeadlineAt
+- expiredAt
+- expireReason
+
+/my/deposits 页面中，task 类型保证金记录展示：
+
+如果 status='not_paid' 且 payDeadlineAt 未过期：
+- 状态：待缴纳
+- 金额：¥X
+- 截止时间
+- 倒计时
+- 按钮：缴纳保证金（后续开放，disabled）
+
+如果 status='not_paid' 且 payDeadlineAt 已过期：
+- 状态：已超时未缴
+- 提示：后续版本将支持订单意向失效与申诉处理
+
+如果 status='held'：
+- 状态：已缴纳，履约保障中
+
+如果 status='released'：
+- 状态：已退还
+
+如果 status='forfeited'：
+- 状态：已扣除
+
+注意：
+不要出现“自动到账/秒到账/提现/钱包”等词。
+不要写“已付款”除非真实支付回调已经确认。
+
+八、是否实现过期状态
+
+本轮优先只展示倒计时，不强制做自动过期。
+
+如果要做最小安全过期检查，只允许在读取 /my/deposits 或 order_intent detail 时按需判断：
+- status='not_paid'
+- payDeadlineAt < now
+然后展示为“已超时未缴”
+
+不要在本轮自动修改 order_intents 为失效。
+不要在本轮自动退款。
+不要在本轮触发取消/申诉。
+自动失效、退款、申诉放到 D4。
+
+如果 Replit 认为本轮应该写 expiredAt/status=expired，请先说明风险，不要擅自扩大。
+
+九、保证金与订单款的文案边界
+
+所有页面必须明确区分：
+
+买家订单款：
+- 订单金额
+- 买家付款
+- 订单款
+
+服务方履约保证金：
+- 履约保证金
+- 服务方缴纳
+- 待缴纳/已缴纳/待退还
+
+禁止把保证金写成：
+- 订单款
+- 服务收入
+- 可结算金额
+- 钱包余额
+- 托管资金
+- 自动到账
+- 提现
+
+十、验收要求
+
+1. migration 执行成功，字段存在。
+2. 选中一个带 needDeposit=true 的方案后，创建 provider_deposits 记录。
+3. provider_deposits.depositType='task'。
+4. provider_deposits.amountCents 等于 task.depositAmount。
+5. provider_deposits.status='not_paid'。
+6. provider_deposits.payDeadlineAt = 选中时间 + 24 小时。
+7. order_intents.providerDepositId 写入。
+8. order_intents.providerDepositStatus='pending'。
+9. order_intents.providerDepositDeadlineAt 写入。
+10. 不要求保证金的任务，选中方案后不创建 provider_deposits，providerDepositStatus='none'。
+11. 订单意向详情页显示保证金金额、状态、截止时间、倒计时。
+12. 私聊 LiveOrderCard 如能拿到数据，应显示保证金待缴状态；如接口暂未包含，报告中说明缺口。
+13. /my/deposits 显示 task 类型待缴保证金记录。
+14. 页面不出现“自动到账/秒到账/提现/钱包”等禁用词。
+15. 不新增真实支付接口。
+16. 不新增 deposit_payment_attempts。
+17. 不改 payment_orders/payment_attempts/settlements。
+18. 支付宝/微信 notify 未动。
+19. typecheck 0 错。
+20. 手机端和电脑端截图验收 order_intent detail、/my/deposits、私聊 LiveOrderCard 如可用。
+
+十一、完成报告必须包含
+
+1. 修改文件清单。
+2. migration 文件名和新增字段。
+3. 选中方案后创建 provider_deposits 的代码路径。
+4. order_intents 新增字段写入说明。
+5. API 返回 providerDeposit 字段说明。
+6. 前端展示位置：
+   - 订单意向详情
+   - 私聊 LiveOrderCard
+   - /my/deposits
+7. 不生成支付、不混入 payment_orders/settlements 的确认。
+8. 通知是否已发送；如果未发送，说明原因。
+9. typecheck 结果。
+10. 剩余 D3/D4 缺口：
+   - D3 真实保证金支付
+   - D4 双支付 24h 过期和退款/退还处理

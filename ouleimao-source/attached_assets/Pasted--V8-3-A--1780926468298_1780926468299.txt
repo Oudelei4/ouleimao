@@ -1,0 +1,183 @@
+本轮版本：V8.3-A「收款账户真实自动绑定体检 + 可用按钮控制」
+
+重要原则：
+不要再做文案包装。
+不要写“真实接入”“正在接入中”“平台登记核验”“人工核验”这类用户可见文案。
+目标是：能用就显示绑定按钮，不能用就隐藏按钮或显示中性说明。
+绝不允许假按钮。
+
+开发前 6 点声明：
+
+1. 新增：
+
+* 收款账户自动绑定可用性体检
+* 前台按钮按真实配置显示/隐藏
+* 支付宝 OAuth / 微信 OAuth 实际可用条件报告
+
+2. 修复：
+
+* 页面看起来像能绑定但实际不能绑定的问题
+* “平台登记核验 / 正在接入中”这类不符合自动化目标的文案问题
+
+3. 不动：
+
+* payment_orders
+* payment_attempts
+* settlements
+* provider_deposits
+* 订单状态机
+* 保证金
+* 后台权限
+* 已有支付签名逻辑
+
+4. 视觉：
+
+* 只影响 /my/payout-account
+
+5. 交易规则：
+
+* 服务方提交方案仍必须有 verified 收款账户
+* 不允许绕过 verified
+
+6. 后台权限：
+
+* 不影响后台权限
+
+一、先只读核查真实状态
+
+请只读检查以下文件和环境变量是否存在，不输出密钥明文：
+
+后端文件：
+
+* routes/oauth.ts
+* lib/alipay-oauth.ts
+* routes/payout.ts
+* routes/index.ts
+* schema/seller_payout_accounts 相关文件
+
+前端文件：
+
+* pages/my/payout-account.tsx
+
+Secrets 只检查是否存在，不输出值：
+
+支付宝：
+
+* ALIPAY_APP_ID
+* ALIPAY_PRIVATE_KEY
+* ALIPAY_PUBLIC_KEY
+* ALIPAY_OAUTH_REDIRECT_URI
+* TOKEN_ENCRYPTION_KEY
+
+微信：
+
+* WECHAT_PAY_APP_ID 或 WECHAT_APP_ID
+* WECHAT_APP_SECRET
+* WECHAT_OAUTH_REDIRECT_URI
+* TOKEN_ENCRYPTION_KEY
+
+二、定义真实可用条件
+
+支付宝绑定按钮只有在以下条件全部满足时显示：
+
+1. 后端存在 GET /api/oauth/alipay/authorize
+2. 后端存在 GET /api/oauth/alipay/callback
+3. ALIPAY_APP_ID 存在
+4. ALIPAY_PRIVATE_KEY 存在
+5. ALIPAY_PUBLIC_KEY 存在
+6. ALIPAY_OAUTH_REDIRECT_URI 存在
+7. TOKEN_ENCRYPTION_KEY 存在
+8. /api/oauth/status 返回 alipay=true
+
+微信绑定按钮只有在以下条件全部满足时显示：
+
+1. 后端存在 GET /api/oauth/wechat/authorize
+2. 后端存在 GET /api/oauth/wechat/callback
+3. WECHAT_PAY_APP_ID 或 WECHAT_APP_ID 存在
+4. WECHAT_APP_SECRET 存在
+5. WECHAT_OAUTH_REDIRECT_URI 存在
+6. TOKEN_ENCRYPTION_KEY 存在
+7. /api/oauth/status 返回 wechat=true
+8. 如果 callback 未实现，则必须返回 false，不能显示按钮
+
+三、前台显示规则
+
+/my/payout-account 页面：
+
+1. 如果 alipay=true：
+   显示按钮：
+   绑定支付宝
+
+2. 如果 wechat=true：
+   显示按钮：
+   绑定微信
+
+3. 如果某个渠道 false：
+   不要显示灰色按钮
+   不要显示“暂未开放”
+   不要显示“正在接入中”
+   不要显示“config_missing”
+   不要显示“平台登记核验”
+   不要显示“人工核验”
+
+4. 如果两个渠道都 false：
+   只显示中性说明：
+   完成收款账户绑定后，可提交方案和承接订单。
+   当前账户状态：未完成绑定。
+
+不要显示假入口。
+
+四、授权成功后的真实写入要求
+
+支付宝 OAuth callback 成功后必须做到：
+
+1. 校验 state
+2. 用 auth_code 换 token
+3. 获取支付宝用户唯一标识
+4. 写入 seller_payout_accounts
+5. status 自动设为 verified
+6. verified_at 写入当前时间
+7. oauth_provider=alipay
+8. oauth_authed_at 写入当前时间
+9. 用户回到 /my/payout-account 后显示 已绑定 · 已核验
+
+微信 OAuth 如果 callback 未完整实现：
+
+1. 不要显示微信绑定按钮
+2. 报告中明确写：微信 OAuth callback 未实现，前台已隐藏微信绑定按钮
+
+五、不要做的事
+
+本轮不要：
+
+* 新增人工提交表单
+* 新增平台登记核验入口
+* 写“正在接入中”
+* 写“暂未开放”
+* 写“联系客服完成核验”
+* 绕过 verified 规则
+* 修改支付订单状态机
+* 修改 payment_attempts
+* 修改 settlements
+* 修改后台权限
+
+六、验收
+
+必须输出：
+
+1. 修改文件列表
+2. /api/oauth/status 返回结果
+3. 支付宝按钮是否显示，原因是什么
+4. 微信按钮是否显示，原因是什么
+5. 前台是否还有以下词：
+
+   * 暂未开放
+   * 正在接入中
+   * 平台登记核验
+   * 人工核验
+   * config_missing
+6. 支付宝 OAuth callback 是否会自动写入 verified
+7. 微信 OAuth callback 是否真实实现
+8. 未 verified 用户提交方案仍被拦截
+9. typecheck 0 错
+10. 确认不影响支付订单状态机、后台权限

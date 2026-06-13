@@ -1,0 +1,199 @@
+本次做 V7.8-M：微信支付/分账/商家转账接入审计与最小代码设计。
+
+注意：本次先审计和设计，不接 production，不改线上支付逻辑，不影响支付宝现有链路。欧雷猫最终必须同时支持支付宝和微信支付，前台支付页最终允许买家自由选择支付方式，不能长期灰态。
+
+开发前列 6 点：
+1. 本次新增什么
+2. 本次修复什么
+3. 本次不动什么
+4. 是否影响视觉规范
+5. 是否影响交易规则
+6. 是否影响后台权限
+
+一、本次新增什么
+
+无正式功能上线。本次只做微信支付接入审计与最小实现方案。
+
+二、已知微信商户信息
+
+当前微信商户能力：
+
+- 商户类型：个体工商户 / 普通商户
+- Native支付：已开通
+- JSAPI支付：已开通
+- 分账：已开通
+- 商家转账：已开通
+- APIv3密钥：已申请
+- 商户API证书：已申请
+- 当前使用微信支付公钥模式，不是平台证书模式
+- Native支付回调链接：暂无数据
+- AppID账号管理：暂无数据，未关联 AppID
+- 分账管理比例：25%，这是最大允许分账比例，不是手续费
+- 商家转账场景：佣金报酬，场景 ID 1005
+- 商家转账有接口 IP 白名单限制
+- 微信费率：当前 0.9%，长期 1%，T+1 结算
+
+三、本次必须审计的问题
+
+1. 现有支付架构如何支持微信
+
+检查现有：
+- payment_orders
+- payment_attempts
+- paymentStatus
+- escrowStatus
+- outTradeNo
+- tradeNo / thirdPartyTradeNo
+- paymentProvider 字段是否已存在
+- 支付页是否能扩展为支付宝/微信二选一
+- notify 是否能通过 outTradeNo 定位 payment_attempt，再定位 payment_order
+
+要求：
+微信不能另造一套订单系统，必须复用 payment_orders 和 payment_attempts。
+
+2. 微信 Native 支付接入需要哪些字段
+
+请输出需要的 env：
+
+- WECHAT_MCH_ID
+- WECHAT_APP_ID
+- WECHAT_API_V3_KEY
+- WECHAT_MERCHANT_SERIAL_NO
+- WECHAT_MERCHANT_PRIVATE_KEY 或文件路径
+- WECHAT_PAY_PUBLIC_KEY_ID
+- WECHAT_PAY_PUBLIC_KEY 或文件路径
+- WECHAT_NOTIFY_URL
+- WECHAT_TRANSFER_NOTIFY_URL
+- WECHAT_PROFIT_SHARING_NOTIFY_URL
+- WECHAT_SETTLEMENT_MODE=disabled/mock/production
+
+注意：
+不要要求用户把密钥直接写进聊天。
+只说明应配置到服务器环境变量或文件。
+
+3. 微信 Native 下单流程
+
+设计：
+- 支付页选择微信支付
+- 后端创建或复用 payment_attempt
+- 调用微信 Native 下单
+- 获取 code_url
+- 前端生成二维码
+- 用户扫码支付
+- 微信 notify 回调
+- 验签、解密
+- 根据 out_trade_no 找 payment_attempt
+- 幂等更新 payment_order 为 paid
+- 写通知、日志
+
+4. 微信 notify 回调
+
+必须设计：
+- 验证 Wechatpay-Signature
+- 使用微信支付公钥模式验签
+- 解密 resource
+- 重复通知幂等处理
+- 已 paid 订单不重复更新
+- 失败返回正确状态码
+- 写 audit_logs / payment logs
+
+5. 微信分账审计
+
+检查接入微信分账还需要什么：
+
+- 下单时是否要传 profit_sharing=true
+- 现有 payment_attempts 是否能保存微信 transaction_id
+- 分账接收方如何保存
+- seller_payout_accounts 是否支持微信 openid / 微信收款信息
+- 是否需要新增 wechat_openid 字段
+- 是否需要接收方关系类型
+- 是否需要接收方姓名加密
+- 如何保存分账单号
+- 如何防重复分账
+- 如何处理分账失败
+- 纠纷中是否禁止分账
+- settlement.paid 是否仍不能管理员手动设置
+
+6. 微信商家转账审计
+
+商家转账作为备用结算能力，不作为第一优先。
+
+请审计：
+- 场景 ID 1005 是否适合服务方佣金/报酬
+- 单笔 200、单日单用户 200、单日 5000、单月 10 万额度对欧雷猫影响
+- 是否需要 openid
+- 是否需要真实姓名加密
+- 是否需要新服务器公网 IP 白名单
+- 如何保存 out_bill_no
+- 如何保存微信转账单号
+- 如何处理用户确认收款
+- 如何处理转账失败
+- 是否适合小额订单兜底
+
+7. AppID 缺失影响
+
+请明确说明：
+- Native 支付是否也需要绑定 AppID
+- JSAPI 支付为什么必须 AppID
+- 没有 AppID 时哪些能力不能做
+- 是否建议先绑定公众号/小程序 AppID
+- 如果只做 Native，最小要求是什么
+
+8. 备案影响
+
+请明确说明：
+- 哪些配置必须等 ouleimao.top 备案后才能填
+- Native 回调链接是否必须备案域名
+- JSAPI 授权目录是否必须备案域名且以 / 结尾
+- 正式服务器 IP 什么时候填入商家转账接口 IP 白名单
+
+四、本次不动什么
+
+1. 不改支付宝签名
+2. 不改支付宝 notify
+3. 不改 payment_attempts 当前逻辑
+4. 不改支付订单状态机
+5. 不改 settlement 状态机
+6. 不改首页/视觉/按钮颜色
+7. 不接微信 production
+8. 不接真实分账
+9. 不接真实商家转账
+10. 不改数据库，除非只是输出建议
+11. 不新增前台灰态按钮
+
+五、是否影响视觉规范
+
+不影响。本次只审计。
+
+六、是否影响交易规则
+
+不影响。本次只审计微信接入方案。
+
+七、是否影响后台权限
+
+不影响。本次只审计。
+
+八、输出报告格式
+
+请输出：
+
+1. 当前代码是否适合接微信支付
+2. 是否已有 paymentProvider 或需要新增
+3. 微信 Native 支付最小接入文件清单
+4. 微信 notify 最小接入文件清单
+5. 微信支付需要新增哪些 env
+6. 微信支付是否需要 DB migration
+7. 微信分账需要新增哪些字段
+8. 微信商家转账需要新增哪些字段
+9. seller_payout_accounts 是否需要支持微信 openid
+10. payment_attempts 如何兼容支付宝和微信
+11. 前台支付页如何让买家选择支付宝/微信
+12. 哪些内容必须等 ouleimao.top 备案后才能配置
+13. 哪些内容必须等 AppID 绑定后才能做
+14. 哪些内容必须等新服务器公网 IP 确认后才能做
+15. 是否建议先接 Native，再接 JSAPI
+16. 是否建议先接微信支付，再接微信分账
+17. 风险清单
+18. 最小开发步骤
+19. typecheck 是否需要运行，如未改代码请说明
+20. 最终建议：能否进入 V7.8-M1 微信 Native 支付代码开发

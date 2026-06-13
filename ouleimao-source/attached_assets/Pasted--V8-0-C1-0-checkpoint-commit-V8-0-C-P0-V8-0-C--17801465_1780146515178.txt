@@ -1,0 +1,122 @@
+任务：V8.0-C1 订单状态与结算状态中文化小修复
+
+0. 先记录当前 checkpoint / commit
+
+当前基线：V8.0-C 验收通过，无 P0。
+本轮只修 V8.0-C 发现的 P1：订单详情页结算状态显示英文原始值。
+
+一、开发前 6 点
+
+1. 新增：无新功能
+2. 修复：订单详情页、我的订单页、结算相关页面中用户可见的英文状态值
+3. 不动：支付签名、notify、payment_attempts、payment_orders 主状态机、settlement 状态机、微信支付、支付宝 OAuth、保证金、首页
+4. 视觉：轻微影响，只改状态 badge / 文案映射
+5. 交易规则：不影响
+6. 后台权限：不影响
+
+二、问题说明
+
+V8.0-C 验收发现：
+
+/orders/:id 订单详情页状态网格中，“结算”字段显示 pending / not_started 等英文原始值，普通中文用户看不懂，会降低平台可信度。
+
+三、本次目标
+
+所有用户前台核心交易页面不得直接显示英文状态原始值。
+
+需要至少覆盖：
+
+1. /orders/:id
+2. /my/payment-orders
+3. /my/settlements
+4. /messages/detail 中订单卡，如有结算/订单状态显示
+5. 其他用户前台可见 paymentStatus / escrowStatus / settlementStatus 字段
+
+四、中文映射建议
+
+订单支付状态：
+
+* unpaid → 待付款
+* paid → 已付款
+* cancelled → 已取消
+* refunded → 已退款
+* failed → 支付失败
+
+履约/托管状态：
+
+* not_started → 待开始
+* holding → 等待制作
+* working → 制作中
+* delivered → 已交付，待确认
+* disputed → 争议处理中
+* released → 已完成
+* refunded → 已退款
+* cancelled → 已取消
+
+结算状态：
+
+* none / not_started / null → 暂未生成结算
+* pending → 待结算
+* not_ready → 暂不可结算
+* ready → 可结算
+* processing → 结算处理中
+* paid → 已结算
+* held → 暂缓结算
+* failed → 结算失败
+
+五、实现要求
+
+1. 优先新增或复用统一 status label 映射函数，不要每个页面手写一套。
+2. 不改数据库字段值，只改前端展示。
+3. 不改后端状态机。
+4. 不要把英文状态值直接暴露给用户。
+5. 后台页面可以保留英文小字用于技术排查，但用户前台不允许直接显示。
+
+六、必须定位后再改
+
+修改前请先输出：
+
+1. /orders/:id 实际页面文件
+2. /my/payment-orders 实际页面文件
+3. /my/settlements 实际页面文件
+4. 当前 settlementStatus 从哪个 API 返回
+5. 哪些页面直接渲染 pending / not_started / released 等英文值
+
+七、验收标准
+
+1. /orders/:id 不再显示 pending / not_started 等英文原始值
+2. /my/payment-orders 不再显示英文原始状态
+3. /my/settlements 不再显示英文原始状态
+4. 手机端和电脑端截图各至少一张
+5. 全项目用户前台搜索：
+
+   * pending
+   * not_started
+   * not_ready
+   * released
+   * escrowStatus
+   * settlementStatus
+     并说明是否仍有用户可见英文状态
+6. typecheck 0 错
+7. API healthz 正常
+8. 如涉及前端页面，检查 public/sw.js 和 network-only，不允许旧缓存影响展示
+
+八、输出报告格式
+
+请输出：
+
+1. 当前 checkpoint / commit
+2. 修改了哪些文件
+3. 新增或复用了哪个状态映射函数
+4. 哪些英文状态被中文化
+5. /orders/:id 截图结果
+6. /my/payment-orders 截图结果
+7. /my/settlements 截图结果
+8. 手机端截图结果
+9. 英文状态关键词扫描结果
+10. Service Worker 检查结果
+11. typecheck 结果
+12. API healthz 结果
+
+注意：
+本轮只修状态中文化，不做新功能，不重构订单流程。

@@ -1,0 +1,412 @@
+{
+  "generatedAt": "2026-05-25T19:46:24.392Z",
+  "version": "V7.8-G1.3",
+  "totalRoutes": 45,
+  "routes": [
+    {
+      "path": "/admin",
+      "name": "创始人数据总览",
+      "component": "Dashboard",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/dashboard.tsx",
+      "requireAdmin": true,
+      "mainFeature": "平台实时概览、待处理事项、资金风险总览",
+      "mainApi": "GET /api/admin/founder-stats"
+    },
+    {
+      "path": "/admin/users",
+      "name": "用户管理",
+      "component": "AdminUsers",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/users.tsx",
+      "requireAdmin": true,
+      "mainFeature": "封禁/解封/禁言用户、角色管理、信用分查看",
+      "mainApi": "GET /api/admin/users, POST /api/admin/users/:id/ban"
+    },
+    {
+      "path": "/admin/tasks",
+      "name": "AI需求管理",
+      "component": "AdminTasks",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/tasks.tsx",
+      "requireAdmin": true,
+      "mainFeature": "隐藏/恢复需求、关键词审核、数据导出",
+      "mainApi": "GET /api/admin/tasks, POST /api/admin/tasks/:id/hide"
+    },
+    {
+      "path": "/admin/payment-orders",
+      "name": "支付订单管理",
+      "component": "AdminPaymentOrders",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/payment-orders.tsx",
+      "requireAdmin": true,
+      "mainFeature": "查看支付流水、mock付款、退款仲裁、查看 payment_attempts 时间线",
+      "mainApi": "GET /api/admin/payment-orders, GET /api/admin/payment-orders/:id, POST /api/admin/payment-orders/:id/refund-action"
+    },
+    {
+      "path": "/admin/settlements",
+      "name": "结算管理",
+      "component": "AdminSettlements",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/settlements.tsx",
+      "requireAdmin": true,
+      "mainFeature": "创建结算单、查看结算状态、收款账户核验",
+      "mainApi": "GET /api/admin/settlements, POST /api/admin/settlements/create-for-order"
+    },
+    {
+      "path": "/admin/reports",
+      "name": "举报管理",
+      "component": "AdminReports",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/reports.tsx",
+      "requireAdmin": true,
+      "mainFeature": "处理举报、查看证据链、通过/驳回/恶意举报判定",
+      "mainApi": "GET /api/admin/reports, POST /api/admin/reports/:id/action"
+    },
+    {
+      "path": "/admin/settings",
+      "name": "平台设置",
+      "component": "AdminSettings",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/settings.tsx",
+      "requireAdmin": true,
+      "mainFeature": "平台名称/公告/结算参数（真实生效）/通知偏好",
+      "mainApi": "GET /api/admin/settings, POST /api/admin/settings"
+    },
+    {
+      "path": "/admin/audit-logs",
+      "name": "操作日志（审计）",
+      "component": "AdminAuditLogs",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/audit-logs.tsx",
+      "requireAdmin": true,
+      "mainFeature": "所有管理员操作审计、action/targetType/note/快照查看",
+      "mainApi": "GET /api/admin/audit-logs"
+    },
+    {
+      "path": "/admin/media-reviews",
+      "name": "媒体审核",
+      "component": "AdminMediaReviews",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/media-reviews.tsx",
+      "requireAdmin": true,
+      "mainFeature": "媒体文件审批、违规标注、批量通过",
+      "mainApi": "GET /api/admin/media-reviews, POST /api/admin/media-reviews/:id/action"
+    },
+    {
+      "path": "/admin/system",
+      "name": "系统健康",
+      "component": "AdminSystem",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/system.tsx",
+      "requireAdmin": true,
+      "mainFeature": "DB/Email/支付宝/微信 健康检查、版本显示、接入准备清单",
+      "mainApi": "GET /api/system/health, GET /api/admin/system-status"
+    },
+    {
+      "path": "/admin/admins",
+      "name": "管理员账号",
+      "component": "AdminAdmins",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/admins.tsx",
+      "requireAdmin": true,
+      "mainFeature": "授予/撤销管理员权限、角色变更审计",
+      "mainApi": "GET /api/admin/admins, POST /api/admin/admins/:id/role"
+    },
+    {
+      "path": "/admin/dashboard",
+      "name": "Dashboard",
+      "component": "Dashboard",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/dashboard.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/inbox",
+      "name": "AdminInbox",
+      "component": "AdminInbox",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/inbox.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/analytics",
+      "name": "AdminAnalytics",
+      "component": "AdminAnalytics",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/analytics.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/risk-logs",
+      "name": "AdminRiskLogs",
+      "component": "AdminRiskLogs",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/risk-logs.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/content-reviews",
+      "name": "AdminContentReviews",
+      "component": "AdminContentReviews",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/content-reviews.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/comments",
+      "name": "AdminComments",
+      "component": "AdminComments",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/comments.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/media",
+      "name": "AdminMedia",
+      "component": "AdminMedia",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/media.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/announcements",
+      "name": "AdminAnnouncements",
+      "component": "AdminAnnouncements",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/announcements.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/transactions",
+      "name": "AdminFinance",
+      "component": "AdminFinance",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/finance.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/data-governance",
+      "name": "AdminDataGovernance",
+      "component": "AdminDataGovernance",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/data-governance.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/guide",
+      "name": "AdminGuide",
+      "component": "AdminGuide",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/guide.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/submissions",
+      "name": "AdminSubmissions",
+      "component": "AdminSubmissions",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/submissions.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/providers",
+      "name": "AdminProviders",
+      "component": "AdminProviders",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/providers.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/matchmaking",
+      "name": "AdminMatchmaking",
+      "component": "AdminMatchmaking",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/matchmaking.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/leads",
+      "name": "AdminLeads",
+      "component": "AdminLeads",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/leads.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/feedbacks",
+      "name": "AdminFeedbacks",
+      "component": "AdminFeedbacks",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/feedbacks.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/services",
+      "name": "AdminServices",
+      "component": "AdminServices",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/services.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/resources",
+      "name": "AdminResources",
+      "component": "AdminResources",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/resources.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/creator-boost",
+      "name": "AdminCreatorBoost",
+      "component": "AdminCreatorBoost",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/creator-boost.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/support-tickets",
+      "name": "AdminSupportTickets",
+      "component": "AdminSupportTickets",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/support-tickets.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/orders",
+      "name": "AdminOrders",
+      "component": "AdminOrders",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/orders.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/payment-settings",
+      "name": "AdminPaymentSettings",
+      "component": "AdminPaymentSettings",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/payment-settings.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/finance",
+      "name": "AdminFinance",
+      "component": "AdminFinance",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/finance.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/deposits",
+      "name": "AdminDeposits",
+      "component": "AdminDeposits",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/deposits.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/withdrawals",
+      "name": "AdminWithdrawals",
+      "component": "AdminWithdrawals",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/withdrawals.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/arbitrations",
+      "name": "AdminArbitrations",
+      "component": "AdminArbitrations",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/arbitrations.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/payout-accounts",
+      "name": "AdminSettlements",
+      "component": "AdminSettlements",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/settlements.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/notifications",
+      "name": "AdminNotifications",
+      "component": "AdminNotifications",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/notifications-admin.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/content",
+      "name": "AdminContent",
+      "component": "AdminContent",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/content.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/risk",
+      "name": "AdminRisk",
+      "component": "AdminRisk",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/risk.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/posts",
+      "name": "AdminPosts",
+      "component": "AdminPosts",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/posts.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/profanity",
+      "name": "AdminProfanity",
+      "component": "AdminProfanity",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/profanity.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/categories",
+      "name": "AdminCategories",
+      "component": "AdminCategories",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/categories.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    },
+    {
+      "path": "/admin/logs",
+      "name": "AdminLogs",
+      "component": "AdminLogs",
+      "file": "artifacts/ai-jie-dan/src/pages/admin/logs.tsx",
+      "requireAdmin": true,
+      "mainFeature": "",
+      "mainApi": ""
+    }
+  ]
+}

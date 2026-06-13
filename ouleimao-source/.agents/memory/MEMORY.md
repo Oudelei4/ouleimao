@@ -1,0 +1,11 @@
+- [Payment paid-marking idempotency](payment-idempotency.md) — concurrent notify + sync/poll must use DB compare-and-set (UPDATE WHERE status!=paid RETURNING); only the winner fires side effects.
+- [ouleimao.top production checks](ouleimao-production-checks.md) — 阿里云生产机的 80/443 从 Replit 沙箱探测必超时；无法远程验 Nginx/PM2/证书；超时≠占位页。
+- [Deposit money units](deposit-money-units.md) — tasks.deposit_amount 存「分」(cents)；所有保证金展示必须走 formatMoneyCents，禁止页面各自 /100。
+- [Publish endpoint split](publish-endpoint-split.md) — 发布表单走 POST /api/submissions（非 /api/tasks）；两处 tasksTable insert 字段需手动同步，易漏存字段。
+- [unique vs uniqueIndex alignment](drizzle-unique-alignment.md) — schema 的 unique()/uniqueIndex() 必须匹配线上 DB 的约束类型(contype u vs 普通index)，否则 db push 破坏性重建。
+- [WeChat notify callback hardening](wechat-callback-hardening.md) — notify 验证闸门顺序(serial→sign→decrypt→identity→CAS)，安全失败必须 fail() 非 200；DB 金额相等校验只留在 markWechatOrderPaid。
+- [Payment channel isolation](payment-channel-isolation.md) — ALIPAY_ENABLED/WECHAT_PAY_ENABLED 各自独立开关只拦「新建支付」，绝不加在 notify 回调上；前端就绪判定用渠道 configured&&enabled，非 anyReady。
+- [WeChat notify dev/prod split](wechat-notify-env-split.md) — notify_url 全局指向 prod；dev 订单 notify 落到 prod 空库→"order NOT FOUND" 500（无害），dev 靠 sync-wechat 轮询入账；真实验收须在 prod；paid≠打款给卖家(无分账/提现)。
+- [WeChat private key secret format](wechat-private-key-format.md) — "获取支付二维码失败" 多半是 WECHAT_PAY_PRIVATE_KEY 换行被压成空格→OpenSSL 解析失败(DECODER unsupported)在签名步就抛错，非微信拒单；存 base64 正文(去掉 BEGIN/END 行)最稳。
+- [Stale deployment build](deployment-stale-build.md) — hasSuccessfulBuild=true 不代表近期发布；用 listDeploymentBuilds 看构建日期，旧镜像会静默服务数周，新代码 404。
+- [Env var vs secret precedence](env-var-vs-secret-precedence.md) — same key in shared-env AND Secret → env value wins (shadows secret); delete env duplicate to make secret take effect; agent can't write secrets.

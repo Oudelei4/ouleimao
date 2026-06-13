@@ -1,0 +1,198 @@
+本轮版本：V8.3-B「模式A自动分账闭环审计：微信优先」
+
+重要背景：
+欧雷猫最终资金模式已确定为“模式A：订单分账模式”。
+
+模式A定义：
+买家付款 → 平台订单进入待交付/待结算 → 服务方交付 → 买家确认或自动确认 → 系统自动分账 → 平台扣服务费 → 服务方收到剩余款。
+
+本轮不是 UI 任务，不做文案美化。
+本轮必须把钱的流向、分账比例限制、服务方自动收款路径查清楚。
+不要假装已分账。
+不要写“托管”“秒到账”“自动到账”等用户可见承诺。
+不要输出任何密钥明文。
+
+开发前 6 点声明：
+
+1. 新增：无，先做只读审计；除非只是补充状态报告文件，否则不写业务代码
+2. 修复：不修 UI，本轮只确认模式A是否能成立
+3. 不动：
+
+* 首页
+* 个人资料
+* 资源库
+* 需求大厅
+* 报价卡 UI
+* 后台权限
+
+4. 视觉：不影响
+5. 交易规则：本轮不改交易规则，只审计资金链路
+6. 后台权限：不影响
+
+一、必须确认的核心问题
+
+请按现有代码和微信官方规则回答：
+
+1. 当前微信支付下单是否真实实现？
+2. 当前微信 Native 支付是否真实实现？
+3. 当前微信 JSAPI 支付是否真实实现？
+4. 当前微信 notify 是否真实验签/解密？
+5. 当前 payment_attempts 是否会在微信 notify 成功后标记 paid？
+6. 当前 payment_orders 是否会在微信 notify 成功后标记 paid？
+7. 当前微信下单是否传了 settle_info.profit_sharing=true？
+8. 当前是否实现微信请求分账 API？
+9. 当前是否实现微信查询分账结果 API？
+10. 当前是否实现微信解冻剩余资金 API？
+11. 当前是否实现微信添加分账接收方 API？
+12. 当前是否实现服务方 openid 获取和绑定？
+13. 当前是否能做到“平台扣 25%，服务方拿 75%”？
+14. 如果微信普通商户分账比例 25% 是“最多分出 25%”，请明确写：普通商户直连分账无法支持服务方拿 75%。
+
+二、只读检查文件
+
+微信相关：
+
+* artifacts/api-server/src/lib/payments/wechat.ts
+* artifacts/api-server/src/routes/payment-orders.ts
+* artifacts/api-server/src/routes/payment-misc.ts
+* artifacts/api-server/src/routes/oauth.ts
+* artifacts/api-server/src/routes/index.ts
+* 搜索 wechat profit sharing / profit_sharing / receivers / transfer / 微信分账 / 商家转账
+
+结算相关：
+
+* settlement-util.ts
+* settlements schema
+* payment_orders schema
+* payment_attempts schema
+* seller_payout_accounts schema
+* provider_deposits schema
+
+支付宝相关作为对照：
+
+* artifacts/api-server/src/lib/payments/alipay.ts
+* artifacts/api-server/src/routes/payment-misc.ts
+* artifacts/api-server/src/routes/payment-orders.ts
+* artifacts/api-server/src/lib/alipay-oauth.ts
+* artifacts/api-server/src/routes/oauth.ts
+
+三、只检查 Secrets 是否存在，不输出值
+
+微信：
+
+* WECHAT_PAY_APP_ID 或 WECHAT_APP_ID
+* WECHAT_PAY_MCH_ID
+* WECHAT_PAY_API_V3_KEY
+* WECHAT_PAY_PRIVATE_KEY
+* WECHAT_PAY_CERT_SERIAL_NO
+* WECHAT_PAY_NOTIFY_URL
+* WECHAT_PAY_PUBLIC_KEY 或平台证书相关配置
+* WECHAT_APP_SECRET
+* WECHAT_OAUTH_REDIRECT_URI
+
+支付宝：
+
+* ALIPAY_APP_ID
+* ALIPAY_PRIVATE_KEY
+* ALIPAY_PUBLIC_KEY
+* ALIPAY_NOTIFY_URL
+* ALIPAY_RETURN_URL
+* ALIPAY_OAUTH_REDIRECT_URI
+
+通用：
+
+* DATABASE_URL
+* TOKEN_ENCRYPTION_KEY
+* SESSION_SECRET
+* APP_BASE_URL / PUBLIC_BASE_URL / FRONTEND_URL
+
+四、必须确认微信 25% 的真实含义
+
+用户已确认微信后台显示分账比例 25%。
+
+请不要忽略这一点。
+
+必须回答：
+
+1. 这个 25% 在当前普通商户直连分账里，是“最多可分给接收方的比例”，还是“平台最多可抽佣比例”？
+2. 如果买家付款进平台微信商户号，而服务方作为接收方，服务方是否最多只能拿 25%？
+3. 如果服务方要拿 75%，是否需要服务方作为商户/二级商户收款，平台作为分账接收方抽 25%？
+4. 当前欧雷猫是否具备服务方二级商户/商户号入驻能力？
+5. 如果不具备，当前模式A用微信普通商户能否成立？
+
+五、模式A技术设计输出
+
+如果微信普通商户可以支持模式A：
+请输出最小开发步骤：
+
+1. 下单时传 profit_sharing=true
+2. 支付成功 notify 验签/解密
+3. payment_attempts 标记 paid
+4. payment_orders 标记 paid/holding
+5. 服务方必须绑定微信 openid 或商户号
+6. 订单完成后调用请求分账 API
+7. 平台服务费比例从平台设置读取
+8. 计算：
+
+   * 平台服务费 = orderAmount * serviceFeeRate
+   * 服务方金额 = orderAmount - serviceFee
+9. 写入 settlements
+10. 分账成功后标记 settlement paid/released
+11. 分账失败记录 fail_reason，可重试
+12. 剩余资金解冻
+
+如果微信普通商户不支持服务方拿大头：
+请明确输出替代方案：
+A. 使用微信电商收付通/服务商/二级商户模式
+B. 使用支付宝分账作为主路径，支付宝恢复后推进
+C. 微信商家转账只作为补充，不作为主路径
+D. 短期小范围测试可以平台收款后人工结算，但不能作为长期方案
+
+六、输出报告格式
+
+必须输出表格：
+
+项目 | 当前状态 | 是否已实现 | 钱流向 | 服务方是否自动收款 | 缺口 | 下一步
+
+必须包含：
+
+1. 微信 Native 支付
+2. 微信 JSAPI 支付
+3. 微信支付 notify
+4. 微信分账 profit_sharing
+5. 微信分账接收方
+6. 微信请求分账
+7. 微信查询分账
+8. 微信解冻剩余资金
+9. 微信商家转账
+10. 支付宝支付
+11. 支付宝分账
+12. settlement 记录
+
+七、今晚必须给出结论
+
+必须在报告最后给出：
+
+1. 当前钱会先进哪里？
+2. 服务方现在能不能自动收款？
+3. 当前有没有真实分账？
+4. 微信 25% 是否阻碍“服务方拿 75%”？
+5. 模式A当前能不能按微信普通商户实现？
+6. 最小可开发闭环是什么？
+7. 哪些必须等微信/支付宝后台配置或资质？
+8. 如果今晚要开发，只能开发哪一小步？
+
+八、禁止事项
+
+本轮不要：
+
+* 编造已托管
+* 编造已分账
+* 编造自动到账
+* 改 UI
+* 改订单状态机
+* 输出密钥
+* 重置密钥
+* 修改商户后台配置
+* 接入新支付平台
+* 让用户重新提供已经给过的商户信息

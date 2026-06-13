@@ -1,0 +1,31 @@
+uploads = []
+
+[[generated]]
+id = "S0R14QRYJwOpf5XRk3gl8"
+uri = "file://artifacts/project-video/public/assets/problem.png"
+type = "image"
+title = "chaotic tech nodes and lines"
+
+[[generated]]
+id = "GQUUDItgWY7Bq2OhzqGl8"
+uri = "file://artifacts/project-video/public/assets/solution.png"
+type = "image"
+title = "clean connected tech network"
+
+[[outputs]]
+id = "AUbq04Cc4NEht8aWOsOQT"
+uri = "file://admin-inspection-V7.8-G1.2.zip"
+type = "unspecified"
+title = "V7.8-G1.2 后台验收包"
+
+[[outputs]]
+id = "6P72VqmDDERma3vO_4Odv"
+uri = "file://admin-inspection-V7.8-G1.3.zip"
+type = "unspecified"
+title = "V7.8-G1.3 验收包"
+
+[[outputs]]
+id = "fpYQKB60saWffeM7zB29T"
+uri = "file://artifacts/project-video/public/audio/bg_music.mp3"
+type = "audio"
+title = "background music"

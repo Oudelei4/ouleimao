@@ -1,0 +1,245 @@
+本轮版本：V8.3-C「微信真实支付闭环：Native 优先 + notify 幂等」
+
+重要背景：
+V8.3-B 审计确认：
+
+1. 微信支付目前是占位桩。
+2. 微信 Native / JSAPI / notify / 分账 / 商家转账 / 服务方 openid 绑定均未实现。
+3. 当前没有真实微信分账，也没有服务方自动收款。
+4. 欧雷猫最终目标是自动化资金链路，不允许人工一笔一笔处理。
+
+本轮目标：
+只先做微信真实支付闭环，不做 UI 美化，不做首页，不做个人资料。
+先让买家付款真实进微信商户号，平台能通过 notify 自动把订单标记 paid。
+分账/商家转账本轮只预留字段和状态，不实际打款。
+
+开发前 6 点声明：
+
+1. 新增：
+
+* 微信 Native 支付真实下单
+* 微信支付 notify 验签/解密
+* payment_attempts 幂等更新
+* payment_orders 标记 paid
+* 微信支付配置体检
+
+2. 修复：
+
+* 微信支付当前占位桩问题
+* 付款后无法通过微信 notify 自动更新订单的问题
+
+3. 不动：
+
+* 首页
+* 个人资料
+* 资源库
+* 需求大厅
+* 报价卡 UI
+* 支付宝逻辑
+* 后台权限
+* 结算/分账真实打款
+
+4. 视觉：
+
+* 不做视觉改动
+
+5. 交易规则：
+
+* 不改变订单状态机主规则
+* 只补微信支付成功后的 paid 更新
+
+6. 后台权限：
+
+* 不影响后台权限
+
+一、实现范围
+
+优先实现微信 Native 支付。
+
+原因：
+Native 支付适合电脑端二维码付款，不依赖微信内打开，也不要求先拿买家的 openid。
+JSAPI 后续再做，因为 JSAPI 需要 openid 和微信网页授权。
+
+二、只检查 Secrets 是否存在，不输出值
+
+微信支付必须检查：
+
+* WECHAT_PAY_APP_ID 或 WECHAT_APP_ID
+* WECHAT_PAY_MCH_ID
+* WECHAT_PAY_API_V3_KEY
+* WECHAT_PAY_PRIVATE_KEY
+* WECHAT_PAY_CERT_SERIAL_NO
+* WECHAT_PAY_NOTIFY_URL
+* WECHAT_PAY_PUBLIC_KEY 或平台证书/微信支付公钥配置
+
+如果缺关键项：
+不要假装成功。
+API 返回明确的内部错误：
+WECHAT_PAY_CONFIG_INCOMPLETE
+但不要在前台显示密钥名。
+
+三、微信 Native 下单
+
+修改或补齐：
+artifacts/api-server/src/lib/payments/wechat.ts
+artifacts/api-server/src/routes/payment-orders.ts
+
+要求：
+
+1. 调用微信 API v3 Native 下单接口：
+   POST /v3/pay/transactions/native
+
+2. 请求参数必须包含：
+
+* appid
+* mchid
+* description
+* out_trade_no
+* notify_url
+* amount.total
+* amount.currency = CNY
+
+3. out_trade_no 必须使用 payment_attempts 或 payment_orders 的平台唯一订单号，确保幂等。
+
+4. 返回 code_url。
+   前端可用 code_url 生成二维码。
+
+5. payment_attempts 记录：
+
+* channel = wechat
+* providerOrderNo / outTradeNo
+* status = pending
+* rawRequest 可记录非敏感请求摘要
+* createdAt
+
+四、profit_sharing 本轮怎么处理
+
+本轮先不要开启 profit_sharing=true。
+
+原因：
+当前微信普通商户后台分账比例 25%，方向可能与“服务方拿大头”相反。
+V8.3-B 已确认微信分账完整链路未实现。
+在没有完整分账接收方、分账请求、查询、解冻逻辑前，不允许打开 profit_sharing，避免资金冻结在不可用余额里处理不了。
+
+所以本轮：
+settle_info.profit_sharing = false 或不传。
+
+五、微信 notify 验签/解密
+
+修改或补齐：
+artifacts/api-server/src/routes/payment-misc.ts
+或现有 wechat notify 路由。
+
+要求：
+
+1. 实现 POST /api/payments/wechat/notify
+2. 校验微信支付回调请求头签名
+3. 使用 APIv3 key 解密 resource
+4. 拿到：
+
+* transaction_id
+* out_trade_no
+* trade_state
+* success_time
+* amount
+
+5. trade_state = SUCCESS 时才标记 paid
+6. 验证金额与平台订单金额一致
+7. 验证 out_trade_no 对应 payment_attempt/payment_order
+8. 幂等：
+
+   * 如果 payment_order 已 paid，直接返回成功响应
+   * 不重复生成 settlement
+   * 不重复写 paidAt
+9. 更新：
+
+   * payment_attempts.status = paid
+   * payment_attempts.thirdPartyTradeNo = transaction_id
+   * payment_attempts.rawNotify = 解密后的非敏感内容
+   * payment_attempts.paidAt = success_time
+   * payment_orders.paymentStatus = paid
+   * payment_orders.escrowStatus 按现有支付宝 markOrderPaid 逻辑处理
+   * payment_orders.paidAt = success_time
+10. 返回微信要求的成功响应格式。
+
+六、主动查单兜底
+
+如果前端 pay-result 页面轮询时订单仍 pending，可以提供后端查询接口：
+GET /api/payment-orders/:id/sync-wechat
+
+要求：
+
+1. 调用微信按商户订单号查询订单。
+2. 如果状态 SUCCESS，同步执行与 notify 相同的 paid 更新逻辑。
+3. 复用同一个 markWechatOrderPaid 工具函数，避免两套逻辑不一致。
+
+七、资金流向说明写入开发报告
+
+完成后必须在报告里明确写：
+
+1. 本轮资金流向：
+   买家 → 微信支付 → 欧雷猫微信商户号
+
+2. 本轮是否分账：
+   否
+
+3. 本轮服务方是否自动收款：
+   否
+
+4. 本轮完成的是：
+   微信真实收款 + 订单自动变 paid
+
+5. 下一轮才做：
+   服务方微信 openid 绑定 + 自动结算/商家转账 或长期分账方案
+
+八、验收
+
+必须验收：
+
+1. 配置缺失时：
+   微信支付下单返回 WECHAT_PAY_CONFIG_INCOMPLETE，不创建假 code_url。
+
+2. 配置齐全时：
+   调用微信 Native 下单返回真实 code_url。
+
+3. payment_attempts 创建 pending 记录。
+
+4. 微信 notify 模拟成功：
+
+* 验签/解密通过
+* payment_attempts 变 paid
+* payment_orders 变 paid
+* paidAt 写入
+* thirdPartyTradeNo 写入
+
+5. 重复 notify：
+   不会重复更新，不会重复生成 settlement。
+
+6. 金额不一致：
+   拒绝更新 paid。
+
+7. out_trade_no 不存在：
+   拒绝更新 paid。
+
+8. typecheck 0 错。
+
+9. 不影响支付宝支付。
+
+10. 不影响订单状态机和后台权限。
+
+九、禁止事项
+
+本轮不要：
+
+* 开启 profit_sharing=true
+* 调用微信分账
+* 调用商家转账
+* 编造服务方已收款
+* 编造资金托管
+* 写“自动到账”
+* 修改服务费比例
+* 修改 settlement 结算规则
+* 修改支付宝逻辑
+* 输出密钥
+* 重置密钥
+* 改 UI

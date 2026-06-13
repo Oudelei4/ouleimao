@@ -1,0 +1,140 @@
+V8.1-D2.2 纯验收前 6 点声明：
+
+新增：无
+修复：无
+不动：所有代码、DB schema、支付、notify、payment_attempts、payment_orders、settlement、provider_deposits 状态机
+视觉规范：不影响
+交易规则：不影响
+后台权限：不影响
+
+本轮只做真实链路验收，不开发、不改代码、不执行 migration、不更新版本号。
+
+验收目标：
+确认 V8.1-D2 / D2.1 的“选中方案后生成服务方待缴保证金记录”在真实路径中完全可用，且不影响无保证金任务。
+
+请按真实流程验证以下场景：
+
+一、准备测试数据
+
+准备两个测试账号：
+A = 买家
+B = 服务方
+
+要求：
+1. B 必须有 verified 收款账户，否则投方案会被拦截。
+2. 如果没有合适账号，可用 SQL 创建测试状态，但验收后必须清理测试数据。
+3. 不要修改正式业务代码。
+
+二、场景 1：带保证金任务完整链路
+
+步骤：
+1. A 发布一个带服务方履约保证金的任务：
+   needDeposit=true
+   depositAmount=1000 或 5000
+2. B 对该任务提交方案。
+3. A 选中 B 的方案。
+4. 检查 order_intents。
+5. 检查 provider_deposits。
+6. 检查前台展示。
+
+必须验证：
+
+DB 层：
+1. tasks.needDeposit=true
+2. tasks.depositAmount 正确按分存储
+3. order_intents.providerDepositId 非空
+4. order_intents.providerDepositStatus='pending'
+5. order_intents.providerDepositDeadlineAt 存在
+6. order_intents.buyerPaymentDeadlineAt 存在
+7. provider_deposits 生成一条记录
+8. provider_deposits.depositType='task'
+9. provider_deposits.status='not_paid'
+10. provider_deposits.amountCents = task.depositAmount
+11. provider_deposits.taskId = task.id
+12. provider_deposits.applicationId = application.id
+13. provider_deposits.orderIntentId = order_intent.id
+14. provider_deposits.payDeadlineAt 存在
+15. provider_deposits.payDeadlineAt 与 providerDepositDeadlineAt 一致
+16. 截止时间约为选中后 24 小时，不是 48 小时
+
+前台层：
+1. /order-intents/:id 显示服务方履约保证金卡片
+2. 买家视角显示“待服务方缴纳”
+3. 服务方视角显示“待缴纳”
+4. 显示金额 ¥X
+5. 显示截止时间
+6. 显示倒计时接近 24 小时
+7. /my/deposits 服务方账号能看到 task 类型待缴保证金
+8. 私聊 LiveOrderCard 如能拿到数据，应显示保证金状态行
+
+通知层：
+1. 服务方收到“被选中并需缴纳保证金”的站内通知
+2. 买家收到“已生成保证金待缴记录”的站内通知
+3. 如邮件通知未配置，不能阻断主流程
+
+三、场景 2：不带保证金任务
+
+步骤：
+1. A 发布一个不要求保证金的任务：
+   needDeposit=false
+2. B 提交方案。
+3. A 选中 B。
+4. 检查 DB 和页面。
+
+必须验证：
+1. 不创建 provider_deposits
+2. order_intents.providerDepositId 为空
+3. order_intents.providerDepositStatus='none'
+4. /order-intents/:id 不显示保证金卡片，或明确显示无保证金要求
+5. 不影响原有订单意向流程
+
+四、场景 3：重复选中/重复记录防护
+
+检查：
+1. 同一个 order_intent 不应重复生成多条 provider_deposits。
+2. 如果 select 接口被重复触发，不能生成重复保证金记录。
+3. 如果当前代码没有幂等防护，请只记录为 D3 前必须修复问题，不要擅自改代码。
+
+五、状态语义检查
+
+必须确认：
+1. 未缴保证金超时只显示“已超时未缴”
+2. 不显示“已扣除”
+3. 不显示“已没收”
+4. 不显示 forfeited
+5. 代码中不存在 not_paid → forfeited
+6. forfeited 注释语义为“已缴纳后经后台仲裁扣除”
+
+六、资金隔离检查
+
+必须确认：
+1. 不生成 payment_orders
+2. 不生成 payment_attempts
+3. 不生成 settlements
+4. 不调用支付宝/微信支付
+5. 不触碰 notify
+6. provider_deposits 不进入结算金额
+7. /my/settlements 不显示保证金为收入
+
+七、截图验收
+
+请截图：
+1. /order-intents/:id 买家视角
+2. /order-intents/:id 服务方视角
+3. /my/deposits 服务方视角
+4. 私聊 LiveOrderCard，如数据可见
+5. 不带保证金任务的订单意向详情页
+
+八、输出报告
+
+请输出：
+1. 测试账号说明
+2. 测试任务 ID / application ID / order_intent ID / provider_deposit ID
+3. DB 字段核验结果
+4. 前台截图结果
+5. 通知结果
+6. 是否存在重复生成风险
+7. 是否存在 48h 残留
+8. 是否存在 not_paid → forfeited 风险
+9. 是否确认不混入 payment_orders/payment_attempts/settlements
+10. 是否建议进入 D3 真实保证金支付开发

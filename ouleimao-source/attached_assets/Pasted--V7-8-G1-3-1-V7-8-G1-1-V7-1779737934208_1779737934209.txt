@@ -1,0 +1,142 @@
+继续做 V7.8-G1.3，只做小修，不新增大功能。
+
+本次新增什么：
+无新增大功能，只修验收问题。
+
+本次修复什么：
+1. 后台顶部版本号截图仍显示 V7.8-G1.1，必须统一为 V7.8-G1.3。
+2. admin-route-map.json 只列出 2 个后台路由，巡检不完整，必须修复。
+3. admin-api-map.json 显示多个高风险接口 writesAuditLog=false，必须确认并修复。
+4. 支付订单手机卡片缺少明确“查看详情”入口。
+5. 举报手机卡片缺少明确“查看证据链”入口。
+
+本次不动什么：
+1. 不改前台。
+2. 不改普通用户页面。
+3. 不改支付签名。
+4. 不改 notify 验签。
+5. 不改 payment_attempts。
+6. 不改订单主状态机。
+7. 不改视觉规范。
+8. 不新增无关功能。
+9. 不接真实自动打款。
+
+是否影响视觉规范：
+不影响。
+
+是否影响交易规则：
+不影响。
+
+是否影响后台权限：
+不影响，所有 /admin 和 /api/admin 继续 requireAdmin。
+
+一、修复版本显示
+
+后台顶部黄色版本标签必须显示 V7.8-G1.3。
+前端 version.ts、后端版本、replit.md、截图报告里的版本必须一致。
+重新 build 后再截图。
+
+二、修复 admin-route-map.json
+
+当前 admin-route-map.json 只列出：
+- /admin/admins
+- /admin/admin/bootstrap
+
+这是错误的。
+
+admin-route-map.json 至少必须列出：
+- /admin
+- /admin/users
+- /admin/tasks
+- /admin/payment-orders
+- /admin/settlements
+- /admin/reports
+- /admin/settings
+- /admin/audit-logs
+- /admin/media-reviews
+- /admin/system-health
+- /admin/admins
+
+每条必须包含：
+- path
+- 页面名称
+- component
+- file
+- requireAdmin=true
+- 页面主要功能
+- 对应主要 API
+
+三、修复 admin-api-map.json 的 audit_logs 标记
+
+检查以下接口：
+
+- POST /api/admin/content-unified/:type/:id/action
+- POST /api/admin/settlements/create-for-order
+- POST /api/admin/payment-orders/:id/refund-action
+- POST /api/admin/reports/:id/action
+- PATCH /api/admin/submissions/:id
+- PATCH /api/admin/leads/:id
+
+要求：
+1. 如果接口实际会改变内容、订单、资金、举报、权限、结算状态，必须真实写 audit_logs。
+2. 如果已经真实写了，但 admin-inspect 检测不到，就修 admin-inspect 检测逻辑。
+3. 不允许高风险 mutating admin 接口在 admin-api-map.json 里显示 writesAuditLog=false。
+4. 只读 GET 接口可以不写 audit_logs。
+
+四、支付订单手机卡片加明确详情入口
+
+/admin/payment-orders 手机端卡片必须有：
+- 查看详情
+
+点开后能看到：
+- payment_order
+- payment_attempts
+- outTradeNo
+- thirdPartyTradeNo
+- 支付渠道
+- 买家
+- 服务方
+- 金额
+- notify/sync 信息
+- 操作日志
+
+五、举报手机卡片加明确证据链入口
+
+/admin/reports 手机端卡片必须有：
+- 查看证据链
+- 处理
+
+证据链详情至少显示：
+- 举报对象类型
+- 举报对象链接
+- 举报人
+- 被举报人
+- 关联订单
+- 举报理由
+- 证据内容
+- 历史处理记录
+- 是否通知双方
+- audit_logs
+
+六、重新生成验收包
+
+重新运行：
+- pnpm typecheck
+- 前端 production build
+- 后端 build
+- pnpm admin:inspect
+- pnpm test:admin-smoke
+
+重新打包：
+artifacts/admin-inspection-V7.8-G1.3.zip
+
+最终回复必须包含：
+1. 版本号是否全部统一为 V7.8-G1.3。
+2. admin-route-map.json 现在有多少个后台路由。
+3. 上述 6 个高风险接口是否都写 audit_logs，或者是否修复了检测逻辑。
+4. 支付订单手机端是否增加“查看详情”。
+5. 举报手机端是否增加“查看证据链”。
+6. 前端 build 是否通过。
+7. 后端 build 是否通过。
+8. admin-smoke 是否生成真实登录后台截图。
+9. 是否改动支付签名/notify/payment_attempts，必须回答没有。

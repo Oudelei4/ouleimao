@@ -1,0 +1,183 @@
+执行 V7.6-A：阿里云部署准备 + 生产环境迁移预案。
+
+本轮只做部署准备，不真正迁移服务器，不切换域名，不改业务功能，不接真实支付。
+
+目标：
+为后续从 Replit 迁移到阿里云轻量服务器做准备，形成可执行的部署文档、环境变量模板、备份恢复脚本、Nginx/HTTPS 配置模板和上线检查清单。
+
+本轮不改首页，不改主视觉，不改数据库结构，不删除任何数据，不接真实支付。
+
+开发前必须先列出：
+1. 本次新增什么
+2. 本次修复什么
+3. 本次不动什么
+4. 是否影响视觉规范
+5. 是否影响交易规则
+6. 是否影响后台权限
+
+一、生成生产环境变量清单
+
+新增或完善：
+
+.env.production.example
+
+必须包含：
+
+NODE_ENV=production
+PORT=
+DATABASE_URL=
+SESSION_SECRET=
+DEFAULT_OBJECT_STORAGE_BUCKET_ID=
+PRIVATE_OBJECT_DIR=
+PUBLIC_OBJECT_SEARCH_PATHS=
+PAYMENT_ENABLED=false
+PAYMENT_MODE=disabled
+WECHAT_PAY_MCH_ID=
+WECHAT_PAY_APP_ID=
+WECHAT_PAY_API_V3_KEY=
+WECHAT_PAY_CERT_SERIAL_NO=
+WECHAT_PAY_PRIVATE_KEY=
+WECHAT_PAY_NOTIFY_URL=
+ALIPAY_APP_ID=
+ALIPAY_PRIVATE_KEY=
+ALIPAY_PUBLIC_KEY=
+ALIPAY_NOTIFY_URL=
+ALIPAY_RETURN_URL=
+
+要求：
+1. 不填真实密钥。
+2. 每个变量写中文注释。
+3. 明确说明正式环境不要保留 BOOTSTRAP_TOKEN。
+4. 明确说明 NODE_ENV 必须是 production。
+
+二、生成阿里云部署文档
+
+新增：
+
+docs/ALIYUN_DEPLOYMENT.md
+
+内容包括：
+
+1. 阿里云轻量服务器推荐配置
+2. Ubuntu 初始化
+3. 安装 Node.js
+4. 安装 pnpm
+5. 安装 Git，如需要
+6. 安装 PostgreSQL 或连接外部数据库
+7. 安装 Nginx
+8. 配置防火墙端口：
+   - 80
+   - 443
+   - 应用端口
+9. 前端 build 命令
+10. 后端启动命令
+11. PM2 或 systemd 守护进程方案
+12. Nginx 反向代理配置
+13. HTTPS 证书配置
+14. 域名解析说明
+15. 部署后检查命令
+
+三、生成 Nginx 配置模板
+
+新增：
+
+deploy/nginx/ouleimao.conf.example
+
+要求：
+1. 支持 HTTPS。
+2. 支持前端 SPA fallback。
+3. 支持 /api 反向代理到后端。
+4. 支持上传大小限制，至少 100MB。
+5. 支持 gzip。
+6. 不写死真实域名，用 example.com 占位。
+
+四、生成备份恢复脚本
+
+新增：
+
+scripts/backup-postgres.sh
+scripts/restore-postgres.sh
+
+要求：
+1. 使用 pg_dump。
+2. 使用 pg_restore。
+3. 支持 DATABASE_URL。
+4. 备份文件输出到 backups/。
+5. 文件名带日期时间。
+6. 不包含真实密码。
+7. 脚本里加安全提示。
+
+五、生成迁移检查清单
+
+新增：
+
+docs/GO_LIVE_CHECKLIST.md
+
+必须包含：
+
+1. 域名备案是否通过
+2. 域名是否解析到服务器
+3. HTTPS 是否正常
+4. NODE_ENV 是否 production
+5. Cookie secure 是否启用
+6. SESSION_SECRET 是否生产独立
+7. BOOTSTRAP_TOKEN 是否删除或置空
+8. 数据库是否备份
+9. 对象存储是否配置
+10. 后台管理员是否能登录
+11. 普通用户是否不能访问后台
+12. 发布需求是否正常
+13. 私聊是否正常
+14. 报价生成订单是否正常
+15. 支付是否仍为 disabled
+16. 举报/仲裁是否正常
+17. 日志是否正常
+18. 回滚方案是否准备
+
+六、生成回滚方案
+
+新增：
+
+docs/ROLLBACK.md
+
+内容包括：
+
+1. 代码回滚
+2. 数据库恢复
+3. Nginx 回滚
+4. 环境变量回滚
+5. 域名回切
+6. 什么时候必须回滚
+7. 回滚前需要备份什么
+
+七、本轮禁止事项
+
+1. 不真正迁移服务器。
+2. 不连接真实域名。
+3. 不改数据库结构。
+4. 不删数据。
+5. 不改业务功能。
+6. 不接真实支付。
+7. 不生成真实二维码。
+8. 不改首页第一屏。
+9. 不改主视觉。
+10. 不改品牌名。
+11. 不删除 conversations/messages/交付记录/上传素材。
+12. 不自动清空 user_sessions。
+13. 不连接 GitHub。
+14. 不做 App。
+15. 不做小程序。
+
+八、完成后中文报告
+
+请回复：
+1. .env.production.example 是否完成。
+2. 阿里云部署文档是否完成。
+3. Nginx 配置模板是否完成。
+4. 备份脚本是否完成。
+5. 恢复脚本是否完成。
+6. 上线检查清单是否完成。
+7. 回滚方案是否完成。
+8. 是否没有改业务功能。
+9. 是否没有接真实支付。
+10. typecheck 是否通过。

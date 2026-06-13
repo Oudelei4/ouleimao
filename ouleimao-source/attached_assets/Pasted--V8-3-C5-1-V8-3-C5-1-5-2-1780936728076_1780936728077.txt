@@ -1,0 +1,227 @@
+本轮版本：V8.3-C5.1「保证金发布链路全链路修复」
+
+重要背景：
+V8.3-C5 只修了部分展示，但用户实测问题仍存在：
+
+1. 旧帖仍然显示“需保证金￥5”等不符合预期的表现。
+2. 新发布的设置保证金帖子，在需求大厅没有显示保证金。
+   这说明问题不是单纯详情页一处 raw cents，而是发布 → 保存 → API 返回 → 大厅渲染 → 详情渲染 其中有链路断点。
+
+本轮只修保证金链路，不改支付、不改图片、不改服务器部署。
+
+开发前 6 点声明：
+
+1. 新增：无
+2. 修复：
+
+* 发布新需求设置保证金后大厅不显示
+* 保证金金额显示单位不一致
+* 保证金字段在列表/详情/API 中命名或返回不一致
+
+3. 不动：
+
+* 微信支付 V8.3-C
+* 微信 notify
+* payment_attempts
+* payment_orders
+* 支付宝
+* settlements
+* 订单状态机
+* 后台权限
+* 图片缩略图
+* 数据库结构，除非只读确认字段
+
+4. 视觉：
+
+* 只影响保证金标签展示
+
+5. 交易规则：
+
+* 不改变保证金规则，只保证保存和展示正确
+
+6. 后台权限：
+
+* 不影响后台权限
+
+一、必须全链路定位
+
+请按顺序检查并输出结果：
+
+1. 发布页字段
+   检查 /publish 中保证金输入/开关：
+
+* 用户输入的是元还是分？
+* 表单 state 存的是元还是分？
+* 提交 mutation body 传给 API 的字段名是什么？
+* 传的是 depositAmount、depositAmountCents、guaranteeAmount 还是其他字段？
+* 如果输入 5 元，提交 body 里到底是 5 还是 500？
+
+2. 后端发布接口
+   检查 POST /api/tasks：
+
+* 接收哪个保证金字段？
+* 是否保存到 tasks.deposit_amount？
+* 是否把元转换成分？
+* 是否因为字段名不一致导致新帖 deposit_amount 为 0/null？
+* 是否有默认值覆盖用户输入？
+
+3. 数据库
+   只读查询新帖：
+
+* id
+* title
+* deposit_amount
+* guarantee / deposit 相关字段
+  确认新发布的设置保证金帖子 deposit_amount 是否为 500。
+
+4. 列表 API
+   检查 GET /api/tasks 返回：
+
+* 是否包含 depositAmount 或 depositAmountCents
+* 返回的是分还是元
+* 新帖是否返回该字段
+* 是否 enrichTask/serializeTask 时漏掉保证金字段
+
+5. 详情 API
+   检查 GET /api/tasks/:id 返回：
+
+* 是否包含同一个字段
+* 单位是否与列表一致
+* 是否详情和列表字段名不同
+
+6. 前台大厅
+   检查 /tasks TaskCard：
+
+* 读取的是 task.depositAmount 还是 task.depositAmountCents
+* 是否字段名和 API 返回不一致
+* 是否因为 0/null 判断写错导致不显示
+* 是否 React Query 发布后没有 invalidate /tasks 导致看不到最新保证金
+
+7. 前台详情
+   检查 /tasks/:id：
+
+* 所有保证金展示点都使用同一 formatter
+* 不允许直接渲染 raw depositAmount
+
+二、统一字段规则
+
+请统一规则：
+
+1. 数据库存储：
+   deposit_amount = 分
+   例如：
+   500 = ¥5
+
+2. API 返回：
+   推荐统一返回：
+   depositAmountCents: number
+   如需兼容旧前端，可同时返回：
+   depositAmount: number
+   但必须明确 depositAmount 是否为分。
+   不要让一个接口返回元、另一个接口返回分。
+
+3. 前台展示：
+   所有页面都通过：
+   formatMoneyCents(depositAmountCents)
+   或明确使用 cents 字段。
+   不要直接渲染 raw number。
+
+4. 发布提交：
+   用户输入 5 元。
+   前端提交要么：
+
+* 直接提交 depositAmountCents = 500
+  要么：
+* 提交 depositAmountYuan = 5，由后端转换成 500
+  二选一，不能混用。
+
+建议：
+前端提交 depositAmountCents。
+后端只接受/优先使用 depositAmountCents。
+保留兼容 depositAmount 时必须写清单位并避免重复乘 100。
+
+三、缓存刷新
+
+如果发布成功后跳转需求大厅：
+必须 invalidate/refetch：
+
+* /api/tasks
+* ["tasks"]
+  或项目实际 queryKey
+
+确保新发布的保证金字段马上显示。
+
+四、验收
+
+必须真实创建或用测试接口创建 2 个新需求：
+
+A. 保证金 5 元
+期望：
+
+* DB deposit_amount = 500
+* GET /api/tasks 返回 depositAmountCents=500
+* 大厅显示：需保证金 ¥5
+* 详情显示：需保证金 ¥5
+
+B. 保证金 3 元
+期望：
+
+* DB deposit_amount = 300
+* GET /api/tasks 返回 depositAmountCents=300
+* 大厅显示：需保证金 ¥3
+* 详情显示：需保证金 ¥3
+
+再验收旧帖：
+
+* deposit_amount=300 的旧帖，大厅和详情都显示 ¥3
+* deposit_amount=500 的旧帖，大厅和详情都显示 ¥5
+
+五、搜索要求
+
+全局搜索：
+
+* depositAmount
+* deposit_amount
+* guarantee
+* 保证金
+* 需保证金
+* requiresDeposit
+
+确认：
+
+1. 没有前台直接渲染 raw cents。
+2. 没有列表/详情字段单位不一致。
+3. 没有发布时字段名错位。
+4. 没有新帖保存后 deposit_amount 丢失。
+
+六、禁止事项
+
+本轮不要：
+
+* 改微信支付代码
+* 改支付宝代码
+* 改 payment_orders
+* 改 payment_attempts
+* 改 settlements
+* 改订单状态机
+* 改后台权限
+* 改图片缩略图
+* 改数据库结构
+* 开启分账
+* 做商家转账
+
+七、输出报告
+
+必须输出：
+
+1. 修改文件列表
+2. 发布页提交字段和单位
+3. 后端保存字段和单位
+4. 列表 API 返回字段和单位
+5. 详情 API 返回字段和单位
+6. DB 只读验收结果：3 元/5 元分别是多少
+7. 大厅显示结果
+8. 详情显示结果
+9. 是否修复 React Query 缓存刷新
+10. typecheck 0 错
+11. 确认未改支付/订单/后台权限

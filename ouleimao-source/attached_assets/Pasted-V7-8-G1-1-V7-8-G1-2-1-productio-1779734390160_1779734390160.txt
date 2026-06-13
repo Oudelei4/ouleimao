@@ -1,0 +1,123 @@
+V7.8-G1.1 不能算验收通过，继续做 V7.8-G1.2，只修验收问题，不新增功能。
+
+本次新增什么：
+无新增大功能，只补真实验收。
+
+本次修复什么：
+1. 前端 production build 没有通过的问题。
+2. Playwright 仍然只截到未登录 auth guard 页的问题。
+3. 后台真实登录截图没有生成的问题。
+4. admin-smoke 脚本执行方式不清晰的问题。
+
+本次不动什么：
+1. 不改前台功能。
+2. 不改普通用户页面。
+3. 不改支付签名。
+4. 不改 notify 验签。
+5. 不改 payment_attempts。
+6. 不改订单主状态机。
+7. 不改视觉规范。
+8. 不新增无关功能。
+
+是否影响视觉规范：
+不影响。
+
+是否影响交易规则：
+不影响。
+
+是否影响后台权限：
+不影响，继续 requireAdmin。
+
+一、前端 build 必须真实通过
+
+不要再说“BASE_PATH 由 Workflow 提供，所以 typecheck 即为验收标准”。
+
+必须实际运行前端 production build。
+
+如果前端 build 需要 BASE_PATH，就这样跑：
+
+BASE_PATH=/ PORT=25087 NODE_ENV=production pnpm --filter @workspace/ai-jie-dan run build
+
+如果项目还需要其他变量，就按项目实际需要补齐。
+
+验收必须明确输出：
+1. 前端 build 是否通过。
+2. 后端 build 是否通过。
+3. build 产物路径。
+4. 如果失败，必须修复到通过。
+
+二、Playwright 必须生成登录后的后台真实截图
+
+当前截图还是 auth guard，不能算验收。
+
+要求：
+1. 使用 Replit Secrets 或运行环境变量：
+   - ADMIN_TEST_EMAIL
+   - ADMIN_TEST_PASSWORD
+2. admin-smoke.ts 必须先登录。
+3. 登录失败必须 exit(1)。
+4. 如果页面出现“请先登录”，必须 exit(1)。
+5. 不允许保存未登录截图。
+6. 不允许把 auth guard 当成成功截图。
+
+必须生成登录后的真实后台截图：
+
+artifacts/admin-inspection/screenshots/admin-dashboard-desktop.png
+artifacts/admin-inspection/screenshots/admin-dashboard-mobile.png
+artifacts/admin-inspection/screenshots/admin-payment-orders-desktop.png
+artifacts/admin-inspection/screenshots/admin-payment-orders-mobile.png
+artifacts/admin-inspection/screenshots/admin-settlements-desktop.png
+artifacts/admin-inspection/screenshots/admin-settlements-mobile.png
+artifacts/admin-inspection/screenshots/admin-reports-desktop.png
+artifacts/admin-inspection/screenshots/admin-reports-mobile.png
+artifacts/admin-inspection/screenshots/admin-platform-settings-desktop.png
+artifacts/admin-inspection/screenshots/admin-platform-settings-mobile.png
+artifacts/admin-inspection/screenshots/admin-audit-logs-desktop.png
+artifacts/admin-inspection/screenshots/admin-audit-logs-mobile.png
+
+三、admin-smoke 必须输出登录状态
+
+admin-smoke-report.md 里必须写清楚：
+
+1. 是否读取到 ADMIN_TEST_EMAIL。
+2. 是否读取到 ADMIN_TEST_PASSWORD，不能打印明文，只写 yes/no。
+3. 登录请求是否成功。
+4. 登录后当前 URL。
+5. 是否仍出现 auth guard。
+6. 每张截图对应的页面 title/path。
+7. 每张截图是否为真实后台内容。
+
+四、后台手机端真实检查
+
+截图生成后，检查 mobile 390px 页面：
+
+1. 是否有横向滚动。
+2. 表格是否变卡片。
+3. 按钮高度是否不低于 44px。
+4. 弹窗是否可滚动。
+5. 底部导航是否遮挡内容。
+6. 结算、支付、举报、日志页面是否能正常查看详情。
+
+把检查结果写进 admin-smoke-report.md。
+
+五、结算逻辑确认
+
+确认：
+1. settleWaitDays 已从 paidAt 改为 releasedAt。
+2. releasedAt 表示买家确认完成/订单完成。
+3. escrowStatus 必须是 released 才能生成可结算记录。
+4. settlement.status=paid 仍然不能管理员手动写入。
+5. 没有真实第三方打款成功前，不能标记 paid。
+
+六、最终回复必须包含
+
+1. 前端 build 是否通过。
+2. 后端 build 是否通过。
+3. admin-smoke 是否使用管理员账号登录成功。
+4. 是否生成登录后的真实后台截图。
+5. 是否还有 auth guard 截图。
+6. 手机端哪些页面已卡片化。
+7. 是否发现横向滚动。
+8. settleWaitDays 是否基于 releasedAt。
+9. 是否改动支付签名/notify/payment_attempts，必须回答没有。
+10. artifacts/admin-inspection 里生成了哪些文件。

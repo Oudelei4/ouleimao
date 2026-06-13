@@ -1,0 +1,936 @@
+{
+  "generatedAt": "2026-05-25T19:46:24.393Z",
+  "version": "V7.8-G1.3",
+  "totalApis": 103,
+  "writeOps": 47,
+  "highRiskCount": 1,
+  "apis": [
+    {
+      "method": "GET",
+      "path": "/api/admin/bootstrap/status",
+      "file": "artifacts/api-server/src/routes/admin-bootstrap.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/bootstrap",
+      "file": "artifacts/api-server/src/routes/admin-bootstrap.ts",
+      "writesAuditLog": false,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "⚠️ 高风险缺审计"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/content-unified",
+      "file": "artifacts/api-server/src/routes/admin-content.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/content-unified/:type/:id/action",
+      "file": "artifacts/api-server/src/routes/admin-content.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/data-governance/stats",
+      "file": "artifacts/api-server/src/routes/admin-data-governance.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/data-governance/hide-mock",
+      "file": "artifacts/api-server/src/routes/admin-data-governance.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/data-governance/restore-mock",
+      "file": "artifacts/api-server/src/routes/admin-data-governance.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/data-governance/delete-mock",
+      "file": "artifacts/api-server/src/routes/admin-data-governance.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/applications",
+      "file": "artifacts/api-server/src/routes/admin-extras.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/works-showcase",
+      "file": "artifacts/api-server/src/routes/admin-extras.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/notifications",
+      "file": "artifacts/api-server/src/routes/admin-extras.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/cards",
+      "file": "artifacts/api-server/src/routes/admin-extras.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/platform-settings",
+      "file": "artifacts/api-server/src/routes/admin-extras.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/platform-settings",
+      "file": "artifacts/api-server/src/routes/admin-extras.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/founder-summary",
+      "file": "artifacts/api-server/src/routes/admin-founder.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/inbox",
+      "file": "artifacts/api-server/src/routes/admin-founder.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/leads",
+      "file": "artifacts/api-server/src/routes/admin-leads.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/leads/:id",
+      "file": "artifacts/api-server/src/routes/admin-leads.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/proposals",
+      "file": "artifacts/api-server/src/routes/admin-leads.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/media-reviews",
+      "file": "artifacts/api-server/src/routes/admin-media-reviews.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/media-reviews/:id/moderate",
+      "file": "artifacts/api-server/src/routes/admin-media-reviews.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/posts",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/posts/:id/hide",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/posts/:id/unhide",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/posts/:id/delete",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/profanity",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/profanity",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/profanity/:id",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/profanity/:id/toggle",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/:id/mute",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/:id/unmute",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/:id/ban",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/users/:id/unban",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/risk-logs",
+      "file": "artifacts/api-server/src/routes/admin-mod.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/resources",
+      "file": "artifacts/api-server/src/routes/admin-resources.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/resources/:id",
+      "file": "artifacts/api-server/src/routes/admin-resources.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/services",
+      "file": "artifacts/api-server/src/routes/admin-services.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/services/:id",
+      "file": "artifacts/api-server/src/routes/admin-services.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settlements",
+      "file": "artifacts/api-server/src/routes/admin-settlements.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settlements/:id",
+      "file": "artifacts/api-server/src/routes/admin-settlements.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/settlements/create-for-order",
+      "file": "artifacts/api-server/src/routes/admin-settlements.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": true,
+      "riskLevel": "财务写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/settlements/:id/action",
+      "file": "artifacts/api-server/src/routes/admin-settlements.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": true,
+      "riskLevel": "财务写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/payout-accounts",
+      "file": "artifacts/api-server/src/routes/admin-settlements.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/payout-accounts/:id/verify",
+      "file": "artifacts/api-server/src/routes/admin-settlements.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": true,
+      "riskLevel": "财务写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/settlement-stats",
+      "file": "artifacts/api-server/src/routes/admin-settlements.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/analytics",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/system",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/audit-logs-v2",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/risk-logs-v2",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/comments",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/comments/:id/hide",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/comments/:id/unhide",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/comments/:id/delete",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/media",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/media/:id/hide",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/media/:id/restore",
+      "file": "artifacts/api-server/src/routes/admin-v72.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/stats",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/users",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/tasks",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/orders",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/arbitrations",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/withdrawals",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/transactions",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/deposits",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/audit-logs",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/categories",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/categories/:id/disable",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/categories/:id/enable",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/tasks/:id/hide",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/tasks/:id/unhide",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/content-reviews",
+      "file": "artifacts/api-server/src/routes/admin.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/announcements",
+      "file": "artifacts/api-server/src/routes/announcements.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/announcements",
+      "file": "artifacts/api-server/src/routes/announcements.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/announcements/:id",
+      "file": "artifacts/api-server/src/routes/announcements.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/admin/announcements/:id",
+      "file": "artifacts/api-server/src/routes/announcements.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/creator-boost/submissions",
+      "file": "artifacts/api-server/src/routes/creator-boost.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/creator-boost/submissions/:id",
+      "file": "artifacts/api-server/src/routes/creator-boost.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/feedbacks",
+      "file": "artifacts/api-server/src/routes/feedbacks.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/feedbacks/:id",
+      "file": "artifacts/api-server/src/routes/feedbacks.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/payment-orders/:id/mock-pay",
+      "file": "artifacts/api-server/src/routes/payment-orders.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": true,
+      "riskLevel": "财务写操作"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/payment-orders/:id/refund-action",
+      "file": "artifacts/api-server/src/routes/payment-orders.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": true,
+      "riskLevel": "财务写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/payment-orders",
+      "file": "artifacts/api-server/src/routes/payment-orders.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/payment-orders/:id",
+      "file": "artifacts/api-server/src/routes/payment-orders.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/payment-orders/:id/flag",
+      "file": "artifacts/api-server/src/routes/payment-orders.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": true,
+      "riskLevel": "财务写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/payment-settings",
+      "file": "artifacts/api-server/src/routes/payment-orders.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/payment-stats",
+      "file": "artifacts/api-server/src/routes/payment-orders.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/payment-arbitrations",
+      "file": "artifacts/api-server/src/routes/payment-orders.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": true,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports",
+      "file": "artifacts/api-server/src/routes/reports.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/reports/:id",
+      "file": "artifacts/api-server/src/routes/reports.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/reports/:id/action",
+      "file": "artifacts/api-server/src/routes/reports.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/media-reviews",
+      "file": "artifacts/api-server/src/routes/storage.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/media-reviews/:id/review",
+      "file": "artifacts/api-server/src/routes/storage.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/submissions",
+      "file": "artifacts/api-server/src/routes/submissions.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/submissions/:id",
+      "file": "artifacts/api-server/src/routes/submissions.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/provider-applications",
+      "file": "artifacts/api-server/src/routes/submissions.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/provider-applications/:id",
+      "file": "artifacts/api-server/src/routes/submissions.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/matchmaking",
+      "file": "artifacts/api-server/src/routes/submissions.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "POST",
+      "path": "/api/admin/matchmaking",
+      "file": "artifacts/api-server/src/routes/submissions.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/matchmaking/:id",
+      "file": "artifacts/api-server/src/routes/submissions.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/support-tickets",
+      "file": "artifacts/api-server/src/routes/support.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/admin/support-tickets/:id",
+      "file": "artifacts/api-server/src/routes/support.ts",
+      "writesAuditLog": true,
+      "isReadOnly": false,
+      "involvesFinance": false,
+      "riskLevel": "普通写操作"
+    },
+    {
+      "method": "GET",
+      "path": "/api/admin/ops-summary",
+      "file": "artifacts/api-server/src/routes/system.ts",
+      "writesAuditLog": "N/A（只读）",
+      "isReadOnly": true,
+      "involvesFinance": false,
+      "riskLevel": "只读"
+    }
+  ]
+}

@@ -1,0 +1,162 @@
+V8.0-B 先不要继续开发，先做真实路径验收和缓存检查。
+
+0. 记录当前基线
+
+请记录：
+1. 当前 commit hash：a09c7a4
+2. 当前版本号：V8.0-B
+3. 当前 API healthz 版本
+4. 当前 public/sw.js 是否存在
+5. 当前 Service Worker CACHE_NAME
+6. 如果失败，如何回滚到 V7.9-P 或 V8.0-B 当前状态
+
+一、真实页面验收
+
+请用真实登录态进入：
+
+前台登录 → 我的 → 我的账户 → 收款账户
+
+必须截图验证：
+
+1. 电脑端 /my/payout-account
+2. 手机端 /my/payout-account
+
+页面必须显示：
+
+- 官方授权绑定区域
+- 支付宝授权绑定按钮
+- 微信授权绑定按钮
+- 人工核验登记备用区
+- 当前账户状态
+- 核验方式：人工核验 / 支付宝授权 / 微信授权预留
+- 说明：官方授权仅获取用于结算核验的账户标识，不读取账户余额、交易流水或支付密码
+
+页面不得出现：
+
+- 钱包
+- 充值
+- 提现
+- 秒到账
+- 自动到账
+- 建设中
+
+二、接口验收
+
+请验证：
+
+1. 未登录调用 /api/oauth/alipay/authorize 必须 401
+2. 登录后调用 /api/oauth/alipay/authorize：
+   - 如果 ALIPAY_OAUTH_REDIRECT_URI 缺失，返回 config_missing
+   - 不崩溃
+3. 登录后调用 /api/oauth/wechat/authorize：
+   - 如果微信配置缺失，返回 config_missing
+   - 不假装完成
+4. /api/oauth/alipay/callback state 不匹配时必须拒绝
+5. token 不得通过任何 /api/my/payout-account 返回前端
+6. GET /api/my/payout-account 只能返回脱敏字段和状态字段
+
+三、数据库验收
+
+请确认 seller_payout_accounts 表包含以下字段：
+
+- oauth_provider
+- provider_user_id
+- provider_open_id
+- provider_union_id
+- access_token_enc
+- refresh_token_enc
+- token_expires_at
+- refresh_expires_at
+- oauth_authed_at
+- reauth_required
+
+并确认：
+
+1. 字段真实存在
+2. migration 幂等
+3. provider_open_id 唯一索引存在
+4. 不影响旧人工核验数据
+
+四、人工核验兼容验收
+
+请验证：
+
+1. 人工填写账户仍然 status=pending
+2. 管理员通过后 status=verified
+3. 管理员拒绝后不能投方案
+4. OAuth 账户 reset_oauth 后不能投方案
+5. 投方案/报价仍然只认 status=verified
+
+五、后台验收
+
+请登录后台：
+
+后台 → 收款账户
+
+截图验证：
+
+1. 有“核验方式”列
+2. 能区分：
+   - 人工核验
+   - 支付宝授权
+   - 微信授权预留
+3. 有“重置授权”操作
+4. reset_oauth 不会删除旧人工核验功能
+5. 操作写入 audit_logs
+
+六、Service Worker 检查
+
+请不要只检查 sw.ts。
+
+必须检查：
+
+1. public/sw.js 是否存在
+2. CACHE_NAME 当前是多少
+3. /my/payout-account 是否在 network-only
+4. /admin/payout-accounts 是否在 network-only 或不会被旧缓存影响
+5. 如前端页面已改但 CACHE_NAME 未升级，请说明是否需要升级
+
+七、关键词扫描
+
+用户前台路径搜索：
+
+- 钱包
+- 充值
+- 提现
+- 秒到账
+- 自动到账
+- 建设中
+
+允许“账户余额”只在否定语境中出现，例如“不读取账户余额”。
+
+八、必须运行
+
+1. typecheck
+2. API healthz
+3. 前端 workflow 截图验证
+4. DB 字段验证
+
+九、最终报告格式
+
+请输出：
+
+1. 当前 commit / checkpoint
+2. 真实登录态 /my/payout-account 电脑端截图结果
+3. 真实登录态 /my/payout-account 手机端截图结果
+4. 后台 /admin/payout-accounts 截图结果
+5. OAuth authorize 接口验收结果
+6. callback state mismatch 验收结果
+7. token 是否未返回前端
+8. DB 字段和索引验证结果
+9. 人工核验兼容结果
+10. 投方案拦截是否仍正常
+11. public/sw.js 检查结果
+12. typecheck 结果
+13. API healthz 结果
+14. 当前仍未完成项
+
+注意：
+这次只验收，不开发。
+如果发现 /my/payout-account 页面没有真实显示授权区，这是 P0。
+如果发现 token 返回前端，这是 P0。
+如果发现 pending/rejected/reauth_required 也能投方案，这是 P0。

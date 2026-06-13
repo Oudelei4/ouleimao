@@ -1,0 +1,19 @@
+{
+  "name": "@workspace/scripts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "hello": "tsx ./src/hello.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "admin:inspect": "tsx ./src/admin-inspect.ts",
+    "test:admin-smoke": "tsx ./src/admin-smoke.ts",
+    "test:payout-verify": "tsx ./src/payout-verification.ts",
+    "test:v80c": "tsx ./src/v80c-verification.ts"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "playwright": "*"
+  }
+}

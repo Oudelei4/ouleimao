@@ -1,0 +1,101 @@
+modules = ["nodejs-24", "python-3.11", "postgresql-16"]
+
+[deployment]
+router = "application"
+deploymentTarget = "autoscale"
+
+[deployment.postBuild]
+args = ["pnpm", "store", "prune"]
+env = { "CI" = "true" }
+
+[workflows]
+runButton = "Project"
+
+[agent]
+stack = "PNPM_WORKSPACE"
+expertMode = true
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 20000
+
+[nix]
+channel = "stable-25_05"
+
+[[ports]]
+localPort = 8080
+externalPort = 8080
+
+[[ports]]
+localPort = 8081
+externalPort = 8081
+
+[[ports]]
+localPort = 8082
+externalPort = 3001
+
+[[ports]]
+localPort = 8083
+externalPort = 3000
+
+[[ports]]
+localPort = 8084
+externalPort = 3002
+
+[[ports]]
+localPort = 8085
+externalPort = 3003
+
+[[ports]]
+localPort = 8086
+externalPort = 4200
+
+[[ports]]
+localPort = 8087
+externalPort = 5000
+
+[[ports]]
+localPort = 8088
+externalPort = 5173
+
+[[ports]]
+localPort = 8089
+externalPort = 6000
+
+[[ports]]
+localPort = 8090
+externalPort = 6800
+
+[[ports]]
+localPort = 8091
+externalPort = 9000
+
+[[ports]]
+localPort = 9099
+externalPort = 8099
+
+[[ports]]
+localPort = 22312
+externalPort = 8000
+
+[[ports]]
+localPort = 25087
+externalPort = 80
+
+[userenv]
+
+[userenv.shared]
+MEDIA_AUTO_APPROVE = "true"
+SMTP_HOST = "smtp.qq.com"
+SMTP_PORT = "465"
+SMTP_USER = "1766058797@qq.com"
+SMTP_FROM = "欧雷猫 <1766058797@qq.com>"
+ALIPAY_APP_ID = "2021006153664835"
+ALIPAY_GATEWAY = "https://openapi.alipay.com/gateway.do"
+ALIPAY_NOTIFY_URL = "https://61abb2a2-31a2-454e-9c0e-b94a4876f637-00-3jevi3a949v6p.pike.replit.dev/api/payments/alipay/notify"
+ALIPAY_RETURN_URL = "https://61abb2a2-31a2-454e-9c0e-b94a4876f637-00-3jevi3a949v6p.pike.replit.dev/orders/pay-result"
+WECHAT_PAY_MCH_ID = "1112978249"
+WECHAT_PAY_CERT_SERIAL_NO = "48FCBA18CECF750B043B9F5AEB79AF615AB78550"
+PAYMENT_ENABLED = "true"
+PAYMENT_MODE = "production"
+ALIPAY_ENABLED = "false"

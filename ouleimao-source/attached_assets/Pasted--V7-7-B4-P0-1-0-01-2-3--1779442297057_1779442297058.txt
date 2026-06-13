@@ -1,0 +1,134 @@
+执行 V7.7-B4：支付宝真实支付事故修复与主动对账。
+
+这是 P0 紧急修复。
+
+当前真实情况：
+1. 用户已经完成 0.01 元支付宝付款。
+2. 钱已经进入支付宝商户账户。
+3. 但是平台订单仍然显示未付款或支付确认中。
+4. /orders/pay-result 一直显示“支付宝通知处理中”。
+5. /my/payment-orders 仍可能出现继续付款入口。
+6. 这会导致用户重复付款，必须立即修复。
+
+本轮目标：
+1. 立刻阻止重复付款。
+2. 查清楚支付宝 notify 是否命中。
+3. 增加支付宝主动查单 alipay.trade.query。
+4. 已付款但 notify 未同步时，主动把平台订单修正为 paid。
+5. 支付中订单不能反复生成新的 out_trade_no。
+6. 支付结果页不能只等 notify，必须主动查支付宝结果。
+7. 用户侧状态必须显示“已付款，等待服务方开始”。
+8. 用户侧不能出现“托管中”。
+
+本轮不做：
+1. 不接微信。
+2. 不做退款。
+3. 不做提现。
+4. 不做分账。
+5. 不做自动结算。
+6. 不改首页。
+7. 不改品牌。
+8. 不删除真实数据。
+9. 不清空 conversations/messages/user_sessions。
+
+第一步：立即检查订单 #4
+
+请立刻检查：
+1. payment_orders.id=4 当前 paymentStatus。
+2. payment_orders.id=4 当前 outTradeNo / thirdPartyOrderNo。
+3. payment_orders.id=4 是否有 paidAt。
+4. 服务日志中是否出现 alipay.notify。
+5. 服务日志中是否有 trade_no。
+6. 服务日志中是否有验签失败。
+7. 服务日志中是否有金额不一致。
+8. 服务日志中是否有 app_id 不一致。
+9. 当前订单是否仍允许继续支付。
+
+第二步：增加支付宝主动查单
+
+实现或新增内部函数：
+
+alipayTradeQuery(outTradeNo)
+
+调用支付宝接口：
+alipay.trade.query
+
+要求：
+1. 用当前 ALIPAY_APP_ID 和 ALIPAY_PRIVATE_KEY 签名。
+2. 用 out_trade_no 查询。
+3. 不依赖 notify。
+4. 如果返回 TRADE_SUCCESS 或 TRADE_FINISHED：
+   - paymentStatus 改 paid
+   - escrowStatus 改 not_started
+   - paidAt 写入
+   - thirdPartyTradeNo 写入支付宝 trade_no
+   - raw/query response 脱敏保存
+   - 写 user_activity_logs：payment.alipay.paid
+   - 通知买家：支付成功
+   - 通知服务方：买家已付款，请开始服务
+5. 如果返回 WAIT_BUYER_PAY：
+   - 保持 pending
+   - 前端显示“支付确认中”
+6. 如果返回 TRADE_CLOSED：
+   - 标记支付单关闭或允许重新发起支付
+7. 金额必须校验一致。
+8. app_id 必须校验一致。
+9. 幂等：如果已经 paid，再查到成功不能重复写通知和日志。
+
+第三步：修复 create-payment 幂等
+
+当前问题：
+pending 订单可能反复点击后生成新的 out_trade_no，导致用户重复付款风险。
+
+要求：
+1. 如果 payment_order 已经 paid，禁止再次支付。
+2. 如果 payment_order 是 pending，不能直接生成新的 out_trade_no。
+3. pending 时必须先 alipay.trade.query 当前 outTradeNo。
+4. 如果支付宝返回已支付，立即同步 paid。
+5. 如果支付宝返回等待付款，返回原 payUrl 或提示继续完成当前支付。
+6. 只有在旧交易明确关闭/过期后，才允许生成新的 out_trade_no。
+7. 不允许每点一次“继续支付”就覆盖 outTradeNo。
+
+第四步：修复 pay-result 页面
+
+/orders/pay-result 不能只轮询本地状态。
+
+要求：
+1. 页面进入后调用后端支付查询接口。
+2. 后端主动 alipay.trade.query。
+3. 如果支付宝已支付，立即同步订单为 paid。
+4. 前端显示“支付成功，等待服务方开始”。
+5. 如果还未支付，显示“支付确认中，请稍后刷新”。
+6. 不能提示用户重复付款。
+7. 不能显示“托管中”。
+
+第五步：修复前端重复付款入口
+
+要求：
+1. pending 状态不要显示“立即支付”。
+2. pending 状态显示：
+   “支付确认中”
+   “我已支付，刷新结果”
+3. 只有未生成支付交易的 unpaid 才显示“立即支付”。
+4. 已 paid 显示“已付款，等待服务方开始”。
+5. 如果 pending 超时且支付宝查单为未支付/关闭，才允许“重新发起支付”。
+
+第六步：本次验收
+
+完成后必须报告：
+
+1. 订单 #4 支付宝查单结果。
+2. 支付宝 trade_status 是什么。
+3. 支付宝 trade_no 是什么。
+4. payment_orders.id=4 是否已改为 paid。
+5. escrowStatus 是否为 not_started。
+6. 用户侧是否显示“已付款，等待服务方开始”。
+7. 是否写入买家通知。
+8. 是否写入服务方通知。
+9. 是否写入 payment.alipay.paid 日志。
+10. pending 状态是否不再允许重复生成新 outTradeNo。
+11. /orders/pay-result 是否能主动查单。
+12. /my/payment-orders 是否不再错误显示继续付款。
+13. 是否没有接微信。
+14. 是否没有做退款/提现/分账。
+15. typecheck 是否通过。

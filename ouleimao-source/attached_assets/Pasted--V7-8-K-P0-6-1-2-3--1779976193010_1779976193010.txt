@@ -1,0 +1,132 @@
+本次只做 V7.8-K 验收，不要新增功能，不要修改代码，除非发现 P0 严重问题并先说明。
+
+开发前列 6 点：
+1. 本次新增什么：无
+2. 本次修复什么：无，先验收
+3. 本次不动什么：不动支付签名、notify、payment_attempts、订单状态机、结算逻辑、视觉、后台权限
+4. 是否影响视觉规范：否
+5. 是否影响交易规则：否，只验证
+6. 是否影响后台权限：否
+
+请重点验收以下 5 个场景：
+
+一、买家付款后，订单是否显示交付倒计时
+
+检查：
+1. payment_order 支付成功后是否写入 paidAt。
+2. 是否写入 deliveryDeadlineAt。
+3. deliveryDeadlineAt 是否按 paidAt + deliveryDays 计算。
+4. 前台订单详情页是否显示“距离交付截止还有 X 天 X 小时”。
+5. 我的订单 / 支付订单详情 / 私聊订单卡是否能看到交付倒计时。
+6. 如果 deliveryDeadlineAt 为空，说明原因，是旧订单兼容问题还是新订单也没写。
+
+输出：
+- 是否通过
+- 测试订单 ID
+- paidAt
+- deliveryDeadlineAt
+- 前台显示截图或文字描述
+
+二、服务方交付后，买家是否显示确认倒计时
+
+检查：
+1. 服务方点击交付后，payment_order 是否写入 deliveredAt。
+2. 是否写入 confirmDeadlineAt。
+3. confirmDeadlineAt 是否按 deliveredAt + confirmWindowDays 计算。
+4. 买家订单详情是否显示：
+   “服务方已交付，请在 X 天 X 小时内确认完成或发起订单问题。超时未处理，系统将自动确认完成。”
+5. 服务方视角是否显示：
+   “已交付，等待买家确认。若买家未在确认期内处理，系统将自动确认完成。”
+
+输出：
+- 是否通过
+- 测试订单 ID
+- deliveredAt
+- confirmDeadlineAt
+- 买家视角显示
+- 服务方视角显示
+
+三、买家或服务方发起订单问题后，订单是否进入 disputed
+
+检查：
+1. 买家能否在已付款订单里点击“订单问题 / 发起纠纷”。
+2. 服务方能否在已付款订单里点击“订单问题 / 发起纠纷”。
+3. 提交问题后，payment_order.escrowStatus 是否变为 disputed。
+4. reports 表是否生成 targetType=payment_order 的记录。
+5. 双方是否收到站内通知。
+6. 后台仲裁页是否能看到该订单纠纷。
+7. 前台是否显示“订单纠纷中 / 平台处理中”。
+
+输出：
+- 是否通过
+- 测试订单 ID
+- report ID
+- escrowStatus
+- 后台仲裁页是否可见
+- 买家/服务方前台提示
+
+四、disputed 订单是否不会被自动确认
+
+这是最重要的资金安全验收。
+
+检查：
+1. 准备一个 paymentStatus=paid、escrowStatus=disputed、confirmDeadlineAt 已过期的订单。
+2. 执行 autoConfirmDeliveredOrders 或后台“触发自动确认”。
+3. 确认该 disputed 订单不会被更新为 released。
+4. 确认不会写入 autoConfirmedAt。
+5. 确认不会触发 settlement paid 或错误结算。
+6. 如果当前 autoConfirmDeliveredOrders 没有明确排除 disputed，必须标记为 P0 问题，不要隐瞒。
+
+输出：
+- 是否通过
+- disputed 测试订单 ID
+- 执行前 escrowStatus
+- 执行后 escrowStatus
+- autoConfirmedAt 是否仍为空
+- 是否生成/推进 settlement
+- 如果失败，指出具体文件和最小修复方案
+
+五、后台点击“触发自动确认”是否只确认符合条件的无纠纷订单
+
+检查：
+1. 准备至少两类订单：
+   A. paid + delivered + confirmDeadlineAt 已过期 + 无纠纷
+   B. paid + disputed 或有 active report
+2. 后台点击“触发自动确认”。
+3. A 类订单应自动 released，并写入 autoConfirmedAt。
+4. B 类订单必须保持 disputed，不得 released。
+5. 自动确认后只生成一次 settlement。
+6. 重复点击“触发自动确认”不得重复生成 settlement。
+7. 操作必须写 audit_logs 或订单时间线。
+8. 双方必须收到通知。
+
+输出：
+- 是否通过
+- 自动确认了几个订单
+- 跳过了几个 disputed 订单
+- 自动确认订单 ID
+- 被跳过订单 ID
+- 是否重复生成 settlement
+- audit_logs / 时间线是否写入
+- 通知是否写入
+
+六、最终输出验收报告
+
+请按这个格式输出：
+
+1. V7.8-K 验收总结论：通过 / 部分通过 / 不通过
+2. 场景一：付款后交付倒计时是否通过
+3. 场景二：交付后确认倒计时是否通过
+4. 场景三：订单问题入口与 disputed 状态是否通过
+5. 场景四：disputed 订单禁止自动确认是否通过
+6. 场景五：后台触发自动确认是否只处理无纠纷订单
+7. 发现的 P0 问题
+8. 发现的 P1 问题
+9. 每个问题对应文件
+10. 每个问题的最小修复方案
+11. typecheck 结果
+12. API healthz 结果
+
+注意：
+这次只验收，不要扩展功能。
+如果发现 disputed 订单会被自动确认，这是 P0 资金安全问题，必须明确指出。

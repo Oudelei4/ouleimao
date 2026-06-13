@@ -1,0 +1,106 @@
+# ==============================================================
+# AI接单广场 — Nginx 反向代理配置模板
+# 使用前：将所有 example.com 替换为真实域名
+# 文件路径：/etc/nginx/sites-available/aijiedan.conf
+# ==============================================================
+
+# 上传大小限制（至少 100MB）
+client_max_body_size 100M;
+
+# gzip 压缩（全局）
+gzip on;
+gzip_vary on;
+gzip_min_length 1024;
+gzip_proxied any;
+gzip_comp_level 6;
+gzip_types
+    text/plain text/css text/javascript application/javascript
+    application/json application/x-javascript text/xml
+    application/xml application/xml+rss image/svg+xml;
+
+# ── HTTP → HTTPS 重定向 ───────────────────────────────────────
+server {
+    listen 80;
+    listen [::]:80;
+    server_name example.com www.example.com;
+
+    # Let's Encrypt ACME 验证（certbot 会自动管理此块）
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# ── HTTPS 主站 ─────────────────────────────────────────────────
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name example.com www.example.com;
+
+    # SSL 证书路径（certbot 自动填写，或手动指定）
+    ssl_certificate     /etc/letsencrypt/live/example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/example.com/privkey.pem;
+
+    # TLS 安全配置
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    # HSTS（启用后 1 年内浏览器强制 HTTPS）
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    # 日志
+    access_log /var/log/nginx/aijiedan.access.log;
+    error_log  /var/log/nginx/aijiedan.error.log;
+
+    # ── /api 反向代理到后端 Node.js ────────────────────────────
+    location /api/ {
+        proxy_pass         http://127.0.0.1:8080;
+        proxy_http_version 1.1;
+        proxy_set_header   Upgrade $http_upgrade;
+        proxy_set_header   Connection 'upgrade';
+        proxy_set_header   Host $host;
+        proxy_set_header   X-Real-IP $remote_addr;
+        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header   X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+
+        # 超时（文件上传场景设长一些）
+        proxy_connect_timeout 60s;
+        proxy_read_timeout    120s;
+        proxy_send_timeout    120s;
+
+        # 关闭缓冲，让 SSE / streaming 正常工作
+        proxy_buffering off;
+    }
+
+    # ── 前端 SPA 静态文件 ───────────────────────────────────────
+    location / {
+        root  /home/appuser/app/artifacts/ai-jie-dan/dist;
+        index index.html;
+
+        # SPA History API fallback
+        try_files $uri $uri/ /index.html;
+
+        # 静态资源长缓存（带 hash 的文件名）
+        location ~* \.(js|css|woff2?|ttf|eot|svg|ico|png|jpg|jpeg|gif|webp)$ {
+            expires 1y;
+            add_header Cache-Control "public, immutable";
+        }
+
+        # HTML 不缓存
+        location ~* \.html$ {
+            expires -1;
+            add_header Cache-Control "no-cache, no-store, must-revalidate";
+        }
+    }
+}

@@ -1,0 +1,186 @@
+继续做 V7.8-G1.1：后台手机端真实验收修复。
+
+本次新增什么：
+1. 使用真实管理员环境变量登录后生成后台真实页面截图。
+2. 修复 settleWaitDays 结算等待期基准。
+3. 补齐后台主要页面手机端卡片化。
+4. 补跑 production build。
+5. 确认 migration 文件不会和现有迁移冲突。
+
+本次修复什么：
+1. 上次 Playwright 只截到未登录「请先登录」守卫页，不算后台验收。
+2. AdminLayout 适配不等于后台各页面内容适配。
+3. settleWaitDays 不能基于 paidAt，必须基于 completedAt。
+4. 上次只 typecheck，没有明确 build 通过。
+5. migration 文件命名和执行链路需要确认。
+
+本次不动什么：
+1. 不改前台。
+2. 不改普通用户页面。
+3. 不改主色 #1677FF。
+4. 不改交易橙色 #FF7A00。
+5. 不改支付宝/微信支付签名。
+6. 不改 notify 验签。
+7. 不改 payment_attempts 幂等逻辑。
+8. 不改订单主状态机。
+9. 不新增无关功能。
+
+是否影响视觉规范：
+不影响。只做后台手机端适配和验收修复。
+
+是否影响交易规则：
+不改变交易主流程。只修正结算等待期计算基准：从订单完成时间 completedAt 开始。
+
+是否影响后台权限：
+不改变。所有 /admin 和 /api/admin 继续 requireAdmin。
+
+一、修复 Playwright 后台真实截图
+
+要求：
+1. test:admin-smoke 必须使用环境变量：
+   - ADMIN_TEST_EMAIL
+   - ADMIN_TEST_PASSWORD
+2. 不允许把账号密码写死进代码。
+3. 登录成功后再访问后台页面截图。
+4. 如果登录失败，脚本必须明确失败，不允许继续截图「请先登录」页面冒充成功。
+5. 截图前必须断言页面不是「请先登录」守卫页。
+6. 截图前必须断言当前路径是 /admin 或对应后台页面。
+7. 截图前必须等待核心数据加载完成。
+
+必须生成真实后台截图：
+- admin-dashboard-desktop.png
+- admin-dashboard-mobile.png
+- admin-payment-orders-desktop.png
+- admin-payment-orders-mobile.png
+- admin-settlements-desktop.png
+- admin-settlements-mobile.png
+- admin-reports-desktop.png
+- admin-reports-mobile.png
+- admin-platform-settings-desktop.png
+- admin-platform-settings-mobile.png
+- admin-audit-logs-desktop.png
+- admin-audit-logs-mobile.png
+
+如果没有设置 ADMIN_TEST_EMAIL / ADMIN_TEST_PASSWORD：
+脚本必须输出：
+缺少管理员测试账号环境变量，无法生成后台真实截图。
+并退出失败。
+不能再生成未登录截图。
+
+二、后台主要页面手机端必须卡片化
+
+不仅是 AdminLayout，以下页面内容也必须适配手机端：
+
+1. 后台首页 /admin
+- 资金风险总览卡片纵向排列。
+- 最近风险记录用卡片列表。
+- 每张卡片可跳对应详情。
+
+2. 支付订单页 /admin/payment-orders
+手机端不能显示挤压表格。
+每条支付订单必须是卡片：
+- 订单号
+- 金额
+- 支付渠道
+- paymentStatus
+- outTradeNo
+- 用户
+- 时间
+- 查看详情
+
+3. 结算管理 /admin/settlements
+手机端卡片显示：
+- 服务方
+- 订单号
+- grossAmount
+- platformFee
+- payoutAmount
+- status
+- failReason
+- 操作按钮
+
+4. 收款账户 /admin/payout-accounts
+手机端卡片显示：
+- 用户
+- payoutType
+- account 脱敏展示
+- realName
+- status
+- 核验/异常操作
+
+5. 举报/仲裁 /admin/reports
+手机端卡片显示：
+- 举报对象类型
+- 举报人
+- 被举报人
+- 关联订单/内容
+- 当前状态
+- 查看证据链
+- 举报通过 / 举报未通过 / 暂缓处理
+
+6. 平台设置 /admin/platform-settings
+手机端分组卡片。
+所有输入框、开关、保存按钮高度不低于 44px。
+不能出现横向滚动。
+不能出现“仅展示”“暂不生效”“模拟”“测试”“内测”。
+
+7. 操作日志 /admin/audit-logs
+手机端卡片显示：
+- 管理员
+- action
+- targetType
+- targetId
+- reason
+- createdAt
+- 查看 before/after
+
+三、修复 settleWaitDays 逻辑
+
+当前回复里说 settleWaitDays 与 paidAt 比较，这是错误的。
+
+要求：
+1. 结算等待期必须从订单 completedAt 开始算。
+2. 只有订单已完成 completedAt 存在，才允许进入结算等待期判断。
+3. 未完成订单不得进入 pending settlement。
+4. completedAt + settleWaitDays 到期后，才可从 not_ready 进入 pending。
+5. 如果 autoSettleEnabled=false，不允许自动打款。
+6. 没有真实第三方打款成功前，settlement.status 绝不能变 paid。
+7. 所有 settlement 状态变化继续写 audit_logs。
+
+四、确认 migration
+
+检查项目现有 migrations：
+1. 如果已有 0001 文件，不能新增重复 0001。
+2. migration 文件命名必须符合当前项目迁移顺序。
+3. 必须确认新环境可以通过 migration 自动创建：
+   - settlements
+   - seller_payout_accounts
+   - audit_logs.reason
+   - audit_logs.before_snapshot
+   - audit_logs.after_snapshot
+4. 不允许只依赖当前数据库已经手动执行过的 SQL。
+5. 在 replit.md 记录 migration 执行方式。
+
+五、补跑 build
+
+必须运行：
+- pnpm typecheck
+- pnpm build
+
+如果 monorepo 需要分别执行，就分别跑：
+- 前端 build
+- 后端 build
+
+六、验收回复必须包含
+
+1. 是否修复 Playwright 未登录截图问题。
+2. 是否使用 ADMIN_TEST_EMAIL / ADMIN_TEST_PASSWORD 登录成功。
+3. 是否生成真实后台页面截图，不是「请先登录」页面。
+4. 手机端卡片化了哪些后台页面。
+5. 是否仍有任何后台页面手机端横向滚动。
+6. settleWaitDays 是否已经从 paidAt 改为 completedAt。
+7. settlement.status=paid 是否仍然只能由真实打款成功后写入。
+8. migration 文件是否和现有迁移不冲突。
+9. pnpm typecheck 是否通过。
+10. pnpm build 是否通过。
+11. 是否改动支付签名/notify/payment_attempts，必须回答没有。
